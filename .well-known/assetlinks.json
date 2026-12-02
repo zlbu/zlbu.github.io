@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "kr.co.zlbu.hub",
+    "sha256_cert_fingerprints": [
+      "09:58:69:69:FA:6E:36:DD:CD:68:87:9A:83:3F:06:98:1A:99:D2:41:E7:42:AB:84:6A:EA:9F:1D:21:F7:48:F6"
+    ]
+  }
+}]

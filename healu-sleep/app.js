@@ -1,1006 +1,1176 @@
-/* Healu Sleep — app logic
-   Five ambient spaces, three mixable layers, a gentle sleep timer. */
-(() => {
-  "use strict";
+/* Healu Sleep — home screen, seamless audio engine, rooms, chat and shop. */
 
-  /* ------------------------------------------------------------ data */
-  const SPACES = [
-    {
-      id: "meditation",
-      name: "Meditation Room",
-      short: "Meditation",
-      eyebrow: "Stillness",
-      sub: "432 Hz · Breathing light",
-      line: "A low, warm hum and a slow pulse of amber light. Stay a while, until your shoulders drop.",
-      freq: "432 Hz"
-    },
-    {
-      id: "desert",
-      name: "Desert Oasis",
-      short: "Desert",
-      eyebrow: "Openness",
-      sub: "528 Hz · Starlit dunes",
-      line: "Cool air moving over the sand, a sky full of stars, and nothing that needs you tonight.",
-      freq: "528 Hz"
-    },
-    {
-      id: "cathedral",
-      name: "Sagrada Cathedral",
-      short: "Cathedral",
-      eyebrow: "Reverence",
-      sub: "396 Hz · Stained-glass moonlight",
-      line: "Coloured light through tall windows, one piano note drifting up into the vault.",
-      freq: "396 Hz"
-    },
-    {
-      id: "temple",
-      name: "Mountain Temple",
-      short: "Temple",
-      eyebrow: "Shelter",
-      sub: "174 Hz · Lantern glow & soft rain",
-      line: "Rain on old wood, a singing bowl struck once, a lantern keeping the dark gentle.",
-      freq: "174 Hz"
-    },
-    {
-      id: "chapel",
-      name: "Quiet Chapel",
-      short: "Chapel",
-      eyebrow: "Rest",
-      sub: "2 Hz delta pulse · Gentle piano",
-      line: "Almost nothing: a candle, a slow pulse, and a few piano notes to follow all the way down.",
-      freq: "2 Hz delta"
-    }
-  ];
+import { SPACE_ORDER, SPACE_META } from "./meta.js";
+import { CATEGORIES, ALL_ITEMS, ITEM_BY_ID, ownedSkus, markOwned, ownsItem, loadEquip, saveEquip, startPurchase, hasBillingBridge, PLAY_URL } from "./shop.js";
 
-  const $ = (sel) => document.querySelector(sel);
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const fmt = (s) => {
-    s = Math.max(0, Math.round(s));
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`
-                 : `${m}:${String(sec).padStart(2, "0")}`;
-  };
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fmt = (s) => {
+  s = Math.max(0, Math.round(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`
+               : `${m}:${String(sec).padStart(2, "0")}`;
+};
 
-  /* ------------------------------------------------------------ scenes */
-  function seeded(seed) {
-    let s = seed >>> 0;
-    return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+/* ------------------------------------------------------------ look of each room */
+const LOOK = {
+  meditation: { sky: ["#0B0713", "#1d1208", "#08060c"], glow: "#FFC27A", sil: "arches" },
+  desert: { sky: ["#050A1A", "#12213d", "#2a3c58"], glow: "#9DC4FF", sil: "dunes" },
+  cathedral: { sky: ["#0A0918", "#171130", "#08060f"], glow: "#C79BE8", sil: "arches" },
+  temple: { sky: ["#04100F", "#0c2224", "#050d10"], glow: "#8FE3C8", sil: "mountains" },
+  chapel: { sky: ["#050510", "#0d0b1c", "#040409"], glow: "#B9C4FF", sil: "arches" },
+  ancient: { sky: ["#0a0712", "#1a1424", "#0a0810"], glow: "#E8C07A", sil: "arches" },
+  church: { sky: ["#070812", "#141a30", "#0a0d16"], glow: "#B0C8FF", sil: "trees" },
+  forest: { sky: ["#061410", "#12301f", "#04100b"], glow: "#9FE0A8", sil: "trees" },
+  playground: { sky: ["#0a0a1c", "#2a2040", "#1a1424"], glow: "#FFB08A", sil: "trees" },
+  meadow: { sky: ["#07101a", "#1b2c40", "#0b141c"], glow: "#B8E89A", sil: "trees" },
+  school: { sky: ["#080b14", "#182236", "#0a0e14"], glow: "#9FC8E8", sil: "city" },
+  library: { sky: ["#0a0709", "#1a1210", "#0a0808"], glow: "#E0B080", sil: "arches" },
+  lake: { sky: ["#060d18", "#132436", "#0a1420"], glow: "#8FC8E8", sil: "mountains" },
+  bamboo: { sky: ["#04100a", "#0e2416", "#04100a"], glow: "#9FD880", sil: "trees" },
+  snow: { sky: ["#0a1220", "#1e2c44", "#16202e"], glow: "#C8E0FF", sil: "mountains" },
+  observatory: { sky: ["#02040c", "#0a1230", "#03060e"], glow: "#9FA8FF", sil: "mountains" },
+  cliff: { sky: ["#061018", "#1a3048", "#0a1824"], glow: "#8FD8E0", sil: "mountains" },
+  rooftop: { sky: ["#070910", "#1a1c2e", "#0a0a12"], glow: "#FFC8A0", sil: "city" },
+  cherry: { sky: ["#0d0a18", "#2a2036", "#140f1c"], glow: "#FFB8D0", sil: "trees" },
+  cafe: { sky: ["#0a0a12", "#1c2230", "#0e1218"], glow: "#E8B080", sil: "city" }
+};
+
+/* ------------------------------------------------------------ the slow backdrop */
+class Backdrop {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d", { alpha: false });
+    this.id = "meditation";
+    this.w = 0; this.h = 0; this.dpr = 1;
+    this.start = performance.now();
+    this.motes = [];
+    this.resize();
+    this.build();
+    window.addEventListener("resize", () => { this.resize(); this.build(); }, { passive: true });
   }
+  resize() {
+    this.dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    this.w = window.innerWidth;
+    this.h = window.innerHeight;
+    this.canvas.width = Math.round(this.w * this.dpr);
+    this.canvas.height = Math.round(this.h * this.dpr);
+    this.canvas.style.width = this.w + "px";
+    this.canvas.style.height = this.h + "px";
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+  }
+  setSpace(id) { this.id = id; this.build(); }
+  build() {
+    const rnd = mulberry(idSeed(this.id));
+    this.motes = Array.from({ length: 46 }, () => ({
+      x: rnd(), y: rnd(), s: 0.5 + rnd() * 1.8, v: 0.004 + rnd() * 0.012, ph: rnd() * 6.28
+    }));
+    this.stars = Array.from({ length: 120 }, () => ({ x: rnd(), y: rnd() * 0.8, s: 0.3 + rnd() * 1.1, ph: rnd() * 6.28 }));
+    this.ridge = Array.from({ length: 40 }, () => rnd());
+  }
+  draw(now) {
+    const t = (now - this.start) / 1000;
+    const look = LOOK[this.id] || LOOK.meditation;
+    const ctx = this.ctx, w = this.w, h = this.h;
+    let g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, look.sky[0]);
+    g.addColorStop(0.55, look.sky[1]);
+    g.addColorStop(1, look.sky[2]);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
 
-  class Scene {
-    constructor(id) { this.id = id; this.w = 0; this.h = 0; this.built = false; }
-    resize(w, h) { this.w = w; this.h = h; this.built = false; }
-    ensure() { if (!this.built) { this.build(this.w, this.h); this.built = true; } }
-
-    /* ---- Meditation Room ---- */
-    buildMeditation(w, h) {
-      const r = seeded(11);
-      this.motes = Array.from({ length: Math.round(clamp(w * h / 9000, 26, 90)) }, () => ({
-        x: r(), y: r(), s: 0.4 + r() * 1.7, v: 0.003 + r() * 0.012, ph: r() * 6.283, tw: 0.5 + r() * 1.4
-      }));
+    // two slow aurora blooms
+    for (let i = 0; i < 2; i++) {
+      const cx = w * (0.3 + 0.4 * i) + Math.sin(t * 0.05 + i * 2) * w * 0.16;
+      const cy = h * (0.42 + 0.12 * Math.sin(t * 0.07 + i));
+      const rr = Math.min(w, h) * (0.5 + 0.1 * Math.sin(t * 0.09 + i));
+      const rg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rr);
+      rg.addColorStop(0, hexA(look.glow, i ? 0.16 : 0.2));
+      rg.addColorStop(0.5, hexA(look.glow, 0.05));
+      rg.addColorStop(1, hexA(look.glow, 0));
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, w, h);
     }
-    drawMeditation(ctx, w, h, t) {
-      let g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, "#0A0711"); g.addColorStop(0.5, "#1A1207"); g.addColorStop(1, "#08060D");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
 
-      const cx = w * 0.5, base = h * 0.82;
-      const aw = Math.min(w * 1.02, h * 0.95);
-      const breath = 0.5 + 0.5 * Math.sin(t * 0.34);
+    // stars
+    for (const s of this.stars) {
+      const a = 0.2 + 0.6 * Math.abs(Math.sin(t * 0.5 * (0.5 + s.s) + s.ph));
       ctx.beginPath();
-      ctx.moveTo(cx - aw / 2, base);
-      ctx.lineTo(cx - aw / 2, h * 0.34);
-      ctx.quadraticCurveTo(cx, h * 0.015, cx + aw / 2, h * 0.34);
-      ctx.lineTo(cx + aw / 2, base);
-      const archFill = ctx.createLinearGradient(0, h * 0.05, 0, base);
-      archFill.addColorStop(0, "rgba(255, 193, 122, 0.075)");
-      archFill.addColorStop(0.7, "rgba(255, 193, 122, 0.03)");
-      archFill.addColorStop(1, "rgba(255, 193, 122, 0)");
-      ctx.fillStyle = archFill;
+      ctx.arc(s.x * w, s.y * h * 0.85, s.s, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(226,236,255,${a * 0.8})`;
       ctx.fill();
-      ctx.strokeStyle = `rgba(255, 205, 150, ${0.05 + 0.05 * breath})`;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      const rg = ctx.createRadialGradient(cx, h * 0.62, 4, cx, h * 0.62, h * (0.34 + 0.1 * breath));
-      rg.addColorStop(0, `rgba(255, 202, 142, ${0.24 + 0.1 * breath})`);
-      rg.addColorStop(0.45, `rgba(226, 158, 92, ${0.1 + 0.04 * breath})`);
-      rg.addColorStop(1, "rgba(120, 70, 30, 0)");
-      ctx.fillStyle = rg; ctx.fillRect(0, 0, w, h);
-
-      // floor: a quiet sheen below the arch base, no hard edge
-      const fl = ctx.createLinearGradient(0, base - h * 0.08, 0, h);
-      fl.addColorStop(0, "rgba(18, 12, 8, 0)");
-      fl.addColorStop(0.35, "rgba(14, 10, 7, 0.55)");
-      fl.addColorStop(1, "rgba(8, 6, 10, 0.9)");
-      ctx.fillStyle = fl; ctx.fillRect(0, base - h * 0.08, w, h - base + h * 0.08);
-
-      // floor pool of light
-      const fg = ctx.createRadialGradient(cx, base, 2, cx, base, w * 0.45);
-      fg.addColorStop(0, "rgba(255, 210, 160, 0.16)");
-      fg.addColorStop(1, "rgba(255, 210, 160, 0)");
-      ctx.fillStyle = fg;
-      ctx.beginPath(); ctx.ellipse(cx, base, w * 0.44, h * 0.06, 0, 0, Math.PI * 2); ctx.fill();
-
-      for (const m of this.motes) {
-        const y = ((m.y - t * m.v) % 1 + 1) % 1;
-        const a = (0.18 + 0.5 * Math.abs(Math.sin(t * 0.5 * m.tw + m.ph))) * (1 - Math.abs(y - 0.5) * 0.7);
-        ctx.beginPath();
-        ctx.arc(m.x * w + Math.sin(t * 0.12 + m.ph) * 12, y * h, m.s, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 226, 186, ${a})`;
-        ctx.fill();
-      }
     }
 
-    /* ---- Desert Oasis ---- */
-    buildDesert(w, h) {
-      const r = seeded(23);
-      this.stars = Array.from({ length: 170 }, () => ({
-        x: r(), y: r() * 0.68, s: 0.3 + r() * 1.3, ph: r() * 6.283, tw: 0.3 + r() * 1.2
-      }));
-      this.streaks = Array.from({ length: 26 }, () => ({
-        x: r(), y: 0.3 + r() * 0.55, len: 0.04 + r() * 0.14, v: 0.01 + r() * 0.035, a: 0.05 + r() * 0.12
-      }));
-
-      // a static crescent, cut out of a warm disc on its own canvas
-      const S = 256;
-      const c = document.createElement("canvas");
-      c.width = S; c.height = S;
-      const g = c.getContext("2d");
-      const rr = S * 0.42;
-      const grad = g.createLinearGradient(S * 0.2, S * 0.1, S * 0.9, S);
-      grad.addColorStop(0, "#FCF4E5");
-      grad.addColorStop(1, "#E2CFAF");
-      g.beginPath(); g.arc(S / 2, S / 2, rr, 0, Math.PI * 2); g.fillStyle = grad; g.fill();
-      g.globalCompositeOperation = "destination-out";
-      g.beginPath(); g.arc(S / 2 + rr * 0.42, S / 2 - rr * 0.3, rr * 0.9, 0, Math.PI * 2); g.fill();
-      this.moon = c;
-    }
-    drawDesert(ctx, w, h, t) {
-      let g = ctx.createLinearGradient(0, 0, 0, h * 0.7);
-      g.addColorStop(0, "#050A18"); g.addColorStop(0.55, "#0C1730"); g.addColorStop(1, "#1B2A44");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-
-      for (const s of this.stars) {
-        const a = 0.25 + 0.7 * Math.abs(Math.sin(t * 0.4 * s.tw + s.ph));
-        ctx.beginPath();
-        ctx.arc(s.x * w, s.y * h, s.s, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(226, 236, 255, ${a})`;
-        ctx.fill();
-      }
-
-      // crescent moon
-      const mx = w * 0.76, my = h * 0.19, mr = Math.min(w, h) * 0.05;
-      const mg = ctx.createRadialGradient(mx, my, mr * 0.2, mx, my, mr * 5.2);
-      mg.addColorStop(0, "rgba(226, 234, 255, 0.4)");
-      mg.addColorStop(0.4, "rgba(180, 200, 240, 0.1)");
-      mg.addColorStop(1, "rgba(150, 180, 230, 0)");
-      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, mr * 5.2, 0, Math.PI * 2); ctx.fill();
-      if (this.moon) {
-        ctx.drawImage(this.moon, mx - mr * 1.12, my - mr * 1.12, mr * 2.24, mr * 2.24);
-      }
-
-      // dune layers
-      const layers = [
-        { y: 0.66, amp: 0.035, col: "#14203A", speed: 0.006, k: 1.1 },
-        { y: 0.74, amp: 0.045, col: "#0D172B", speed: -0.004, k: 1.7 },
-        { y: 0.84, amp: 0.055, col: "#070E1C", speed: 0.0025, k: 2.4 }
-      ];
-      for (const L of layers) {
+    // ground silhouette
+    const base = h * 0.78;
+    if (look.sil === "mountains" || look.sil === "dunes") {
+      for (let layer = 0; layer < 3; layer++) {
         ctx.beginPath();
         ctx.moveTo(0, h);
-        const ph = t * L.speed;
-        for (let x = 0; x <= w; x += 8) {
-          const u = x / w;
-          const y = h * L.y + Math.sin(u * Math.PI * L.k + ph * 6) * h * L.amp + Math.sin(u * Math.PI * 4.3 + ph * 3) * h * L.amp * 0.35;
-          ctx.lineTo(x, y);
-        }
-        ctx.lineTo(w, h); ctx.closePath();
-        ctx.fillStyle = L.col; ctx.fill();
-      }
-
-      // soft dune highlights
-      const hg = ctx.createLinearGradient(0, h * 0.6, 0, h * 0.8);
-      hg.addColorStop(0, "rgba(150, 180, 230, 0.06)");
-      hg.addColorStop(1, "rgba(150, 180, 230, 0)");
-      ctx.fillStyle = hg; ctx.fillRect(0, h * 0.58, w, h * 0.24);
-
-      // breeze
-      for (const s of this.streaks) {
-        const x = ((s.x + t * s.v) % 1.2) - 0.1;
-        const y = s.y * h + Math.sin(t * 0.4 + s.x * 9) * 6;
-        const lg = ctx.createLinearGradient(x * w, y, (x + s.len) * w, y - 2);
-        lg.addColorStop(0, "rgba(200, 220, 255, 0)");
-        lg.addColorStop(0.5, `rgba(200, 220, 255, ${s.a})`);
-        lg.addColorStop(1, "rgba(200, 220, 255, 0)");
-        ctx.strokeStyle = lg; ctx.lineWidth = 1.1;
-        ctx.beginPath(); ctx.moveTo(x * w, y); ctx.lineTo((x + s.len) * w, y - 2); ctx.stroke();
-      }
-    }
-
-    /* ---- Sagrada Cathedral ---- */
-    buildCathedral(w, h) {
-      this.windows = [
-        { x: 0.255, w: 0.1, hue: ["#F5C07A", "#C97A4A"] },
-        { x: 0.5, w: 0.115, hue: ["#E7A9A2", "#8E5E9E"] },
-        { x: 0.745, w: 0.1, hue: ["#8FC6C2", "#4A6E9E"] }
-      ];
-    }
-    drawCathedral(ctx, w, h, t) {
-      let g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, "#0A0918"); g.addColorStop(0.55, "#171130"); g.addColorStop(1, "#08060F");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-
-      const cxw = w * 0.5;
-      const wg = ctx.createRadialGradient(cxw, h * 0.42, 10, cxw, h * 0.42, h * 0.62);
-      wg.addColorStop(0, "rgba(126, 112, 190, 0.16)");
-      wg.addColorStop(1, "rgba(126, 112, 190, 0)");
-      ctx.fillStyle = wg; ctx.fillRect(0, 0, w, h);
-
-      // receding vault arches
-      ctx.strokeStyle = "rgba(158, 146, 208, 0.08)";
-      ctx.lineWidth = 1.3;
-      for (let i = 0; i < 3; i++) {
-        const aw = w * (0.46 + i * 0.13);
-        ctx.beginPath();
-        ctx.moveTo(cxw - aw / 2, h * 1.02);
-        ctx.lineTo(cxw - aw / 2, h * 0.42);
-        ctx.quadraticCurveTo(cxw - aw * 0.3, h * 0.16, cxw, h * 0.1);
-        ctx.quadraticCurveTo(cxw + aw * 0.3, h * 0.16, cxw + aw / 2, h * 0.42);
-        ctx.lineTo(cxw + aw / 2, h * 1.02);
-        ctx.stroke();
-      }
-
-      const base = h * 0.74;
-      const winW = Math.min(w * 0.088, h * 0.075);
-      const xs = [0.245, 0.5, 0.755];
-      const hues = [["#F5C07A", "#C97A4A"], ["#E7A9A2", "#8E5E9E"], ["#8FC6C2", "#4A6E9E"]];
-
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      xs.forEach((fx, i) => {
-        const cx = fx * w, ww = winW;
-        const top = h * 0.3, apex = h * 0.22;
-        const breathe = 0.8 + 0.2 * Math.sin(t * 0.22 + i * 1.7);
-        const p = new Path2D();
-        p.moveTo(cx - ww / 2, base);
-        p.lineTo(cx - ww / 2, top);
-        p.quadraticCurveTo(cx - ww * 0.46, apex + h * 0.02, cx, apex);
-        p.quadraticCurveTo(cx + ww * 0.46, apex + h * 0.02, cx + ww / 2, top);
-        p.lineTo(cx + ww / 2, base);
-        p.closePath();
-
-        const wgd = ctx.createLinearGradient(cx, apex, cx, base);
-        wgd.addColorStop(0, hues[i][0] + "88");
-        wgd.addColorStop(0.45, hues[i][1] + "5C");
-        wgd.addColorStop(1, hues[i][1] + "24");
-        ctx.fillStyle = wgd; ctx.fill(p);
-        ctx.strokeStyle = `rgba(255, 238, 214, ${0.3 * breathe})`;
-        ctx.lineWidth = 1.1; ctx.stroke(p);
-
-        // tracery: mullion and transoms
-        ctx.strokeStyle = "rgba(26, 16, 34, 0.65)";
-        ctx.lineWidth = Math.max(1.4, ww * 0.035);
-        ctx.beginPath(); ctx.moveTo(cx, apex + h * 0.04); ctx.lineTo(cx, base); ctx.stroke();
-        for (let k = 1; k <= 3; k++) {
-          const y = top + (base - top) * (k / 4);
-          ctx.beginPath(); ctx.moveTo(cx - ww / 2, y); ctx.lineTo(cx + ww / 2, y); ctx.stroke();
-        }
-        // small quatrefoil near the apex
-        ctx.beginPath(); ctx.arc(cx, apex + h * 0.055, ww * 0.17, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(30, 18, 38, 0.5)"; ctx.stroke();
-
-        // light spilling down onto the floor
-        // stained glass panels: a few deeper panes inside the lancet
-        ctx.save();
-        ctx.clip(p);
-        for (let q = 0; q < 5; q++) {
-          const y0 = apex + (base - apex) * (q / 5) + h * 0.004;
-          const y1 = apex + (base - apex) * ((q + 1) / 5) - h * 0.004;
-          ctx.fillStyle = (q % 2 ? hues[i][1] : hues[i][0]) + (q % 2 ? "26" : "1C");
-          ctx.fillRect(cx - ww / 2, y0, ww, y1 - y0);
-          ctx.beginPath();
-          ctx.arc(cx + (q % 2 ? -1 : 1) * ww * 0.18, (y0 + y1) / 2, ww * 0.12, 0, Math.PI * 2);
-          ctx.fillStyle = (q % 3 ? hues[i][0] : "#9FB0E0") + "3A";
-          ctx.fill();
-        }
-        ctx.restore();
-
-        const sgd = ctx.createLinearGradient(cx, base, cx + (i - 1) * w * 0.05, h);
-        sgd.addColorStop(0, hues[i][1] + "18");
-        sgd.addColorStop(0.5, hues[i][1] + "08");
-        sgd.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = sgd;
-        ctx.beginPath();
-        ctx.moveTo(cx - ww * 0.55, base);
-        ctx.lineTo(cx + ww * 0.55, base);
-        ctx.lineTo(cx + ww * 1.45 + (i - 1) * w * 0.06, h);
-        ctx.lineTo(cx - ww * 1.45 + (i - 1) * w * 0.06, h);
-        ctx.closePath(); ctx.fill();
-
-        // pool of colour on the floor
-        const fg = ctx.createRadialGradient(cx + (i - 1) * w * 0.03, h * 0.95, 2,
-                                            cx + (i - 1) * w * 0.03, h * 0.95, ww * 2.4);
-        fg.addColorStop(0, hues[i][1] + "30");
-        fg.addColorStop(1, hues[i][1] + "00");
-        ctx.fillStyle = fg;
-        ctx.beginPath(); ctx.ellipse(cx + (i - 1) * w * 0.03, h * 0.95, ww * 2.4, h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
-      });
-      ctx.restore();
-
-      // pillars framing the nave
-      for (const [px, pw] of [[0.075, 0.055], [0.925, 0.055], [0.352, 0.028], [0.648, 0.028]]) {
-        const pg = ctx.createLinearGradient(px * w - pw * w / 2, 0, px * w + pw * w / 2, 0);
-        pg.addColorStop(0, "rgba(4, 3, 9, 0.92)");
-        pg.addColorStop(0.5, "rgba(16, 13, 28, 0.8)");
-        pg.addColorStop(1, "rgba(4, 3, 9, 0.92)");
-        ctx.fillStyle = pg;
-        ctx.fillRect(px * w - pw * w / 2, h * 0.02, pw * w, h * 1.0);
-        ctx.fillStyle = "rgba(28, 22, 44, 0.75)";
-        ctx.fillRect(px * w - pw * w * 0.72, h * 0.19, pw * w * 1.44, h * 0.016);
-        ctx.fillRect(px * w - pw * w * 0.72, h * 0.19 + h * 0.018, pw * w * 1.44, h * 0.006);
-      }
-
-      // floor
-      const fl = ctx.createLinearGradient(0, base, 0, h);
-      fl.addColorStop(0, "rgba(8, 6, 14, 0)");
-      fl.addColorStop(0.5, "rgba(8, 6, 14, 0.5)");
-      fl.addColorStop(1, "rgba(5, 4, 9, 0.9)");
-      ctx.fillStyle = fl; ctx.fillRect(0, base, w, h - base);
-
-      // drifting dust in the light
-      if (!this.dust) {
-        const r = seeded(41);
-        this.dust = Array.from({ length: 36 }, () => ({ x: r(), y: r(), s: 0.4 + r() * 1.3, v: 0.004 + r() * 0.01, ph: r() * 6.28 }));
-      }
-      for (const d of this.dust) {
-        const y = ((d.y - t * d.v) % 1 + 1) % 1;
-        ctx.beginPath();
-        ctx.arc(d.x * w + Math.sin(t * 0.2 + d.ph) * 10, y * h, d.s, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 240, 220, ${0.1 + 0.22 * Math.abs(Math.sin(t * 0.6 + d.ph))})`;
-        ctx.fill();
-      }
-    }
-
-    /* ---- Mountain Temple ---- */
-    buildTemple(w, h) {
-      const r = seeded(57);
-      this.rain = Array.from({ length: Math.round(clamp(w / 4, 80, 170)) }, () => ({
-        x: r(), y: r(), len: 0.02 + r() * 0.05, v: 0.14 + r() * 0.3, a: 0.05 + r() * 0.16
-      }));
-    }
-    drawTemple(ctx, w, h, t) {
-      let g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, "#050F12"); g.addColorStop(0.5, "#0A1A1B"); g.addColorStop(1, "#04100E");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-
-      // moon haze behind
-      const mg = ctx.createRadialGradient(w * 0.68, h * 0.16, 6, w * 0.68, h * 0.16, h * 0.32);
-      mg.addColorStop(0, "rgba(170, 205, 190, 0.18)");
-      mg.addColorStop(1, "rgba(120, 170, 160, 0)");
-      ctx.fillStyle = mg; ctx.fillRect(0, 0, w, h);
-
-      // mountains
-      const ridges = [
-        { y: 0.58, amp: 0.1, col: "#0B1E1F", k: 1.2, off: 0.4, speed: 0.002 },
-        { y: 0.68, amp: 0.13, col: "#071615", k: 1.9, off: 1.8, speed: -0.0015 },
-        { y: 0.8, amp: 0.08, col: "#040D0C", k: 2.7, off: 3.3, speed: 0.001 }
-      ];
-      for (const R of ridges) {
-        ctx.beginPath(); ctx.moveTo(0, h);
         for (let x = 0; x <= w; x += 10) {
           const u = x / w;
-          const y = h * R.y - Math.abs(Math.sin(u * Math.PI * R.k + R.off + t * R.speed * 8)) * h * R.amp
-                    - Math.sin(u * Math.PI * 7 + R.off) * h * 0.012;
+          const y = base + layer * h * 0.05
+            - Math.abs(Math.sin(u * Math.PI * (1.2 + layer * 0.7) + layer + t * 0.004 * layer)) * h * (0.16 - layer * 0.04);
           ctx.lineTo(x, y);
         }
         ctx.lineTo(w, h); ctx.closePath();
-        ctx.fillStyle = R.col; ctx.fill();
-      }
-
-      // mist bands
-      for (let i = 0; i < 4; i++) {
-        const y = h * (0.58 + i * 0.07);
-        const xoff = (t * (0.004 + i * 0.002) * w) % (w * 0.6);
-        const mgd = ctx.createLinearGradient(xoff - w * 0.3, y, xoff + w * 0.9, y);
-        mgd.addColorStop(0, "rgba(190, 220, 210, 0)");
-        mgd.addColorStop(0.5, `rgba(190, 220, 210, ${0.035 + i * 0.008})`);
-        mgd.addColorStop(1, "rgba(190, 220, 210, 0)");
-        ctx.fillStyle = mgd;
-        ctx.beginPath(); ctx.ellipse(xoff + w * 0.3, y, w * 0.55, h * 0.018, 0, 0, Math.PI * 2); ctx.fill();
-      }
-
-      // lantern
-      const lx = w * (w < 470 ? 0.74 : 0.78), ly = h * (w < 470 ? 0.27 : 0.235);
-      const flick = 0.82 + 0.1 * Math.sin(t * 3.1) + 0.06 * Math.sin(t * 7.7 + 1) + 0.04 * Math.sin(t * 13.3);
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, Math.min(w, h) * 0.26);
-      lg.addColorStop(0, `rgba(255, 205, 130, ${0.45 * flick})`);
-      lg.addColorStop(0.25, `rgba(255, 170, 90, ${0.18 * flick})`);
-      lg.addColorStop(1, "rgba(255, 160, 80, 0)");
-      ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, Math.min(w, h) * 0.26, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-
-      // hanging string + lantern body
-      ctx.strokeStyle = "rgba(20, 20, 16, 0.8)"; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx, ly - 14); ctx.stroke();
-      ctx.fillStyle = `rgba(255, 196, 120, ${0.85 * flick})`;
-      ctx.beginPath();
-      ctx.ellipse(lx, ly, 11, 15, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(90, 50, 20, 0.7)"; ctx.lineWidth = 1.2; ctx.stroke();
-      ctx.fillStyle = "rgba(40, 28, 16, 0.9)";
-      ctx.fillRect(lx - 6, ly - 20, 12, 4);
-      ctx.fillRect(lx - 6, ly + 13, 12, 4);
-
-      // reflection
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const rg = ctx.createRadialGradient(lx, h * 0.92, 2, lx, h * 0.92, w * 0.18);
-      rg.addColorStop(0, `rgba(255, 190, 120, ${0.1 * flick})`);
-      rg.addColorStop(1, "rgba(255, 190, 120, 0)");
-      ctx.fillStyle = rg;
-      ctx.beginPath(); ctx.ellipse(lx, h * 0.92, w * 0.16, h * 0.03, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-
-      // rain
-      ctx.lineWidth = 1;
-      for (const d of this.rain) {
-        const y = ((d.y + t * d.v) % 1.1) * h;
-        const x = (d.x * w + y * 0.22) % (w * 1.1);
-        ctx.strokeStyle = `rgba(200, 226, 220, ${d.a})`;
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - d.len * h * 0.22, y + d.len * h); ctx.stroke();
-      }
-    }
-
-    /* ---- Quiet Chapel ---- */
-    buildChapel(w, h) {
-      const r = seeded(71);
-      this.sparks = Array.from({ length: 40 }, () => ({ x: r(), y: r(), s: 0.4 + r() * 1.4, v: 0.003 + r() * 0.008, ph: r() * 6.28 }));
-    }
-    drawChapel(ctx, w, h, t) {
-      let g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, "#05050C"); g.addColorStop(0.45, "#0A0917"); g.addColorStop(1, "#040407");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-
-      const cx = w * 0.5;
-
-      // moonlight from somewhere above, with no window to name it
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const sky = ctx.createRadialGradient(w * 0.7, h * 0.04, 4, w * 0.7, h * 0.04, Math.min(w, h) * 0.6);
-      sky.addColorStop(0, "rgba(176, 194, 244, 0.11)");
-      sky.addColorStop(0.45, "rgba(140, 162, 216, 0.045)");
-      sky.addColorStop(1, "rgba(120, 140, 200, 0)");
-      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-
-      const beam = ctx.createLinearGradient(w * 0.7, h * 0.05, w * 0.42, h * 0.9);
-      beam.addColorStop(0, "rgba(180, 195, 240, 0.032)");
-      beam.addColorStop(1, "rgba(150, 165, 215, 0)");
-      ctx.fillStyle = beam;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.46, 0); ctx.lineTo(w * 0.84, 0);
-      ctx.lineTo(w * 0.68, h * 0.92); ctx.lineTo(w * 0.24, h * 0.92);
-      ctx.closePath(); ctx.fill();
-      ctx.restore();
-
-      // the slow 2 Hz breath: a warm halo low in the room, felt more than seen
-      const ccy = h * 0.66;
-      const pulse = 0.55 + 0.3 * Math.sin(t * 0.5) + 0.08 * Math.sin(t * Math.PI);
-      const hal = ctx.createRadialGradient(cx, ccy, 4, cx, ccy, Math.min(w, h) * 0.42);
-      hal.addColorStop(0, `rgba(255, 200, 146, ${0.13 * pulse})`);
-      hal.addColorStop(0.45, `rgba(238, 166, 108, ${0.05 * pulse})`);
-      hal.addColorStop(1, "rgba(230, 150, 90, 0)");
-      ctx.fillStyle = hal;
-      ctx.beginPath(); ctx.arc(cx, ccy, Math.min(w, h) * 0.42, 0, Math.PI * 2); ctx.fill();
-
-      for (let k = 0; k < 3; k++) {
-        const ph = Math.abs((t * 0.045 + k * 0.33) % 1);
-        const r = ph * Math.min(w, h) * 0.4;
-        ctx.beginPath();
-        ctx.arc(cx, ccy, r, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(206, 204, 240, ${0.055 * (1 - ph)})`;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // a candle's warmth at the bottom of the frame, almost off-screen
-      const cy = h * 0.93;
-      const flick = 0.85 + 0.1 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 6.1);
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const cg = ctx.createRadialGradient(cx, cy, 1, cx, cy, Math.min(w, h) * 0.16);
-      cg.addColorStop(0, `rgba(255, 206, 152, ${0.3 * flick})`);
-      cg.addColorStop(1, "rgba(255, 170, 100, 0)");
-      ctx.fillStyle = cg;
-      ctx.beginPath(); ctx.arc(cx, cy, Math.min(w, h) * 0.16, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-
-      // drifting motes
-      for (const s of this.sparks) {
-        const y = ((s.y - t * s.v) % 1 + 1) % 1;
-        ctx.beginPath();
-        ctx.arc(s.x * w + Math.sin(t * 0.16 + s.ph) * 14, y * h, s.s, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(220, 220, 250, ${0.07 + 0.22 * Math.abs(Math.sin(t * 0.4 + s.ph))})`;
+        ctx.fillStyle = `rgba(${8 + layer * 6},${10 + layer * 7},${18 + layer * 8},${0.75 - layer * 0.12})`;
         ctx.fill();
       }
-    }
-
-    build(w, h) {
-      switch (this.id) {
-        case "meditation": return this.buildMeditation(w, h);
-        case "desert": return this.buildDesert(w, h);
-        case "cathedral": return this.buildCathedral(w, h);
-        case "temple": return this.buildTemple(w, h);
-        case "chapel": return this.buildChapel(w, h);
+    } else if (look.sil === "trees") {
+      ctx.fillStyle = "rgba(6,14,10,0.85)";
+      ctx.fillRect(0, base + h * 0.1, w, h);
+      for (let i = 0; i < 26; i++) {
+        const x = (i / 25) * w + (this.ridge[i] - 0.5) * 20;
+        const hh = h * (0.1 + this.ridge[i] * 0.14);
+        ctx.beginPath();
+        ctx.moveTo(x, base + h * 0.12);
+        ctx.lineTo(x - w * 0.02, base + h * 0.12);
+        ctx.lineTo(x, base + h * 0.12 - hh);
+        ctx.lineTo(x + w * 0.02, base + h * 0.12);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(6,16,11,0.9)";
+        ctx.fill();
+      }
+    } else if (look.sil === "arches") {
+      ctx.strokeStyle = "rgba(255,255,255,0.05)";
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 3; i++) {
+        const aw = w * (0.52 + i * 0.14);
+        const cx = w / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - aw / 2, h);
+        ctx.lineTo(cx - aw / 2, h * 0.42);
+        ctx.quadraticCurveTo(cx - aw * 0.3, h * 0.14, cx, h * 0.08);
+        ctx.quadraticCurveTo(cx + aw * 0.3, h * 0.14, cx + aw / 2, h * 0.42);
+        ctx.lineTo(cx + aw / 2, h);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(6,6,12,0.55)";
+      ctx.fillRect(0, h * 0.82, w, h * 0.18);
+    } else if (look.sil === "city") {
+      for (let i = 0; i < 22; i++) {
+        const bw = w / 22;
+        const bh = h * (0.06 + this.ridge[i] * 0.2);
+        ctx.fillStyle = "rgba(8,9,14,0.9)";
+        ctx.fillRect(i * bw, h * 0.86 - bh, bw * 0.92, bh);
+        for (let k = 0; k < 3; k++) {
+          if (this.ridge[(i + k) % 40] > 0.6) {
+            ctx.fillStyle = "rgba(255,214,160,0.35)";
+            ctx.fillRect(i * bw + bw * 0.2 + k * 6, h * 0.86 - bh + 8 + k * 10, 3, 3);
+          }
+        }
       }
     }
-    draw(ctx, w, h, t) {
-      switch (this.id) {
-        case "meditation": return this.drawMeditation(ctx, w, h, t);
-        case "desert": return this.drawDesert(ctx, w, h, t);
-        case "cathedral": return this.drawCathedral(ctx, w, h, t);
-        case "temple": return this.drawTemple(ctx, w, h, t);
-        case "chapel": return this.drawChapel(ctx, w, h, t);
-      }
+
+    // floating motes
+    for (const m of this.motes) {
+      const y = ((m.y - t * m.v) % 1 + 1) % 1;
+      const a = (0.16 + 0.4 * Math.abs(Math.sin(t * 0.5 + m.ph))) * (1 - Math.abs(y - 0.5) * 0.6);
+      ctx.beginPath();
+      ctx.arc(m.x * w + Math.sin(t * 0.1 + m.ph) * 10, y * h, m.s, 0, Math.PI * 2);
+      ctx.fillStyle = hexA(look.glow, a);
+      ctx.fill();
     }
   }
+}
 
-  const canvas = $("#scene");
-  const ctx = canvas.getContext("2d", { alpha: false });
-  let scene = new Scene("meditation");
-  let vw = 0, vh = 0, dpr = 1;
+function idSeed(id) {
+  let s = 7;
+  for (let i = 0; i < id.length; i++) s = (s * 31 + id.charCodeAt(i)) >>> 0;
+  return s;
+}
+function mulberry(seed) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
 
-  function resize() {
-    vw = window.innerWidth;
-    vh = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-    canvas.width = Math.round(vw * dpr);
-    canvas.height = Math.round(vh * dpr);
-    canvas.style.width = vw + "px";
-    canvas.style.height = vh + "px";
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    scene.resize(vw, vh);
-  }
-  window.addEventListener("resize", () => { resize(); draw(performance.now()); }, { passive: true });
-  window.addEventListener("orientationchange", () => setTimeout(() => { resize(); draw(performance.now()); }, 180));
+/* ------------------------------------------------------------ audio */
+const EXT = (() => {
+  const a = document.createElement("audio");
+  if (a.canPlayType('audio/ogg; codecs="vorbis"')) return "ogg";
+  if (a.canPlayType("audio/mpeg")) return "mp3";
+  return "ogg";
+})();
 
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let lastFrame = 0;
-  const startTime = performance.now();
-  function draw(now) {
-    const t = (now - startTime) / 1000;
-    if (document.hidden && audio.playing) {
-      // keep audio alive, skip painting
-      return;
-    }
-    ctx.clearRect(0, 0, vw, vh);
-    scene.ensure();
-    scene.draw(ctx, vw, vh, reduceMotion ? 0 : t);
-  }
-  function loop(now) {
-    if (!document.hidden && now - lastFrame > 1000 / 30) {
-      lastFrame = now;
-      draw(now);
-    }
-    requestAnimationFrame(loop);
-  }
+const STEMS = ["tone", "piano", "ambience"];
+const FADE = 0.12; // seconds of loop used to stitch the seam
 
-  /* ------------------------------------------------------------ audio */
-  const STEMS = ["tone", "piano", "ambience"];
-  const EXT = (() => {
-    const a = document.createElement("audio");
-    if (a.canPlayType('audio/ogg; codecs="vorbis"')) return "ogg";
-    if (a.canPlayType("audio/mpeg")) return "mp3";
-    return "ogg";
-  })();
+const audio = {
+  ctx: null, master: null, analyser: null,
+  gains: {}, sources: {},
+  buffers: new Map(), loading: null, loadingSpace: null,
+  space: null, playing: false,
+  mix: { tone: 0.55, piano: 0.6, ambience: 0.7 },
+  volume: 0.95,
+  startedAt: 0, elapsed: 0,
+  seams: {}
+};
 
-  const audio = {
-    playing: false,
-    space: null,
-    els: {},
-    loadedSpace: null,
-    master: 0.92,
-    mix: { tone: 0.55, piano: 0.6, ambience: 0.7 },
-    fade: null
-  };
-
+function ensureCtx() {
+  if (audio.ctx) return audio.ctx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  audio.ctx = new AC();
+  audio.master = audio.ctx.createGain();
+  audio.master.gain.value = audio.volume;
+  audio.analyser = audio.ctx.createAnalyser();
+  audio.analyser.fftSize = 2048;
+  audio.master.connect(audio.analyser);
+  audio.analyser.connect(audio.ctx.destination);
   for (const stem of STEMS) {
-    const el = document.createElement("audio");
-    el.loop = true;
-    el.preload = "none";
-    el.crossOrigin = "anonymous";
-    el.setAttribute("playsinline", "");
-    el.addEventListener("error", () => {
-      if (!el.getAttribute("src")) return;
-      console.warn("[Healu] audio error", stem, el.error && el.error.code);
-    });
-    el.addEventListener("timeupdate", () => { if (state.timerEnd) tickTimer(); });
-    el.style.display = "none";
-    document.body.appendChild(el);
-    audio.els[stem] = el;
+    const g = audio.ctx.createGain();
+    g.gain.value = 0;
+    g.connect(audio.master);
+    audio.gains[stem] = g;
   }
+  return audio.ctx;
+}
 
-  function srcFor(spaceId, stem) {
-    return `audio/${spaceId}-${stem}.${EXT}`;
+function targetGain(stem) {
+  return clamp(audio.mix[stem] * audio.volume, 0, 1);
+}
+
+/* Stitch the end of the loop to its start: skip a short head, and fold it into
+   the last samples, so the wrap lands in the middle of a continuous waveform. */
+function seamless(ctx, buffer, fadeSec) {
+  const sr = buffer.sampleRate;
+  const N = buffer.length;
+  const W = Math.min(Math.round(fadeSec * sr), Math.floor(N * 0.08));
+  const L = N - W;
+  const out = ctx.createBuffer(buffer.numberOfChannels, L, sr);
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const src = buffer.getChannelData(c);
+    const dst = out.getChannelData(c);
+    dst.set(src.subarray(W, N));
+    for (let i = 0; i < W; i++) {
+      const f = i / (W - 1 || 1);
+      const a = Math.cos(f * Math.PI / 2), b = Math.sin(f * Math.PI / 2);
+      const idx = L - W + i;
+      dst[idx] = src[idx + W] * a + src[i] * b;
+    }
   }
+  let peak = 0, sum = 0;
+  const ch0 = out.getChannelData(0);
+  for (let i = 0; i < L; i++) { const v = Math.abs(ch0[i]); if (v > peak) peak = v; sum += v * v; }
+  const seam = Math.abs(ch0[0] - ch0[L - 1]);
+  const rms = Math.sqrt(sum / L) || 1e-6;
+  return { buffer: out, seam, rms, peak, seconds: L / sr };
+}
 
-  function loadSpace(spaceId) {
-    if (audio.loadedSpace === spaceId) return;
-    audio.loadedSpace = spaceId;
+async function loadSpaceBuffers(spaceId) {
+  if (audio.buffers.has(spaceId)) return audio.buffers.get(spaceId);
+  if (audio.loadingSpace === spaceId && audio.loading) return audio.loading;
+  const ctx = ensureCtx();
+  const job = (async () => {
+    const result = {};
     for (const stem of STEMS) {
-      const el = audio.els[stem];
-      el.src = srcFor(spaceId, stem);
-      el.preload = "auto";
-      el.load();
+      const res = await fetch(`audio/${spaceId}-${stem}.${EXT}`, { cache: "force-cache" });
+      if (!res.ok) throw new Error(`audio ${spaceId}-${stem} ${res.status}`);
+      const data = await res.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(data);
+      const st = seamless(ctx, decoded, stem === "tone" ? 0.09 : FADE);
+      result[stem] = st.buffer;
+      audio.seams[`${spaceId}-${stem}`] = {
+        seam: st.seam, rms: st.rms, peak: st.peak, seconds: st.seconds,
+        ratio: st.seam / (st.rms || 1e-6)
+      };
     }
-  }
-
-  function effectiveVolume(stem) {
-    return clamp(audio.mix[stem] * audio.master, 0, 1);
-  }
-
-  function applyVolumes() {
-    for (const stem of STEMS) audio.els[stem].volume = effectiveVolume(stem);
-  }
-
-  function fadeTo(targets, ms, then) {
-    if (audio.fade) cancelAnimationFrame(audio.fade);
-    const start = {};
-    for (const stem of STEMS) start[stem] = audio.els[stem].volume;
-    const t0 = performance.now();
-    const step = (now) => {
-      const k = clamp((now - t0) / ms, 0, 1);
-      const e = k * k * (3 - 2 * k);
-      for (const stem of STEMS) {
-        audio.els[stem].volume = clamp(start[stem] + (targets[stem] - start[stem]) * e, 0, 1);
-      }
-      if (k < 1) audio.fade = requestAnimationFrame(step);
-      else { audio.fade = null; then && then(); }
-    };
-    audio.fade = requestAnimationFrame(step);
-  }
-
-  async function startPlayback() {
-    const space = current();
-    loadSpace(space.id);
-    applyVolumes();
-    const plays = STEMS.map((stem) => {
-      const el = audio.els[stem];
-      const p = el.play();
-      return p && p.then ? p.then(() => true).catch(() => false) : Promise.resolve(true);
-    });
-    if (isNative) {
-      try { window.HealuNative.requestNotifications(); } catch (e) { /* ignore */ }
+    return result;
+  })();
+  audio.loading = job;
+  audio.loadingSpace = spaceId;
+  try {
+    const buffers = await job;
+    // keep only the two most recent rooms decoded
+    if (audio.buffers.size >= 2) {
+      const first = audio.buffers.keys().next().value;
+      if (first !== spaceId && first !== audio.space) audio.buffers.delete(first);
     }
-    const results = await Promise.all(plays);
-    if (!results.some(Boolean)) {
-      toast("Tap play once more — your browser needs a touch to start audio.");
-      setPlaying(false);
-      return;
+    audio.buffers.set(spaceId, buffers);
+    return buffers;
+  } finally {
+    if (audio.loading === job) { audio.loading = null; audio.loadingSpace = null; }
+  }
+}
+
+function startSources(spaceId, buffers, fadeMs) {
+  const ctx = audio.ctx;
+  stopSources(fadeMs);
+  const t0 = ctx.currentTime;
+  for (const stem of STEMS) {
+    const src = ctx.createBufferSource();
+    src.buffer = buffers[stem];
+    src.loop = true;
+    src.loopStart = 0;
+    src.loopEnd = buffers[stem].duration;
+    src.connect(audio.gains[stem]);
+    src.start(t0);
+    audio.sources[stem] = src;
+    const g = audio.gains[stem];
+    g.gain.cancelScheduledValues(t0);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(targetGain(stem), t0 + fadeMs / 1000);
+  }
+  audio.space = spaceId;
+  audio.startedAt = performance.now();
+}
+
+function stopSources(fadeMs) {
+  if (!audio.ctx) return;
+  const t0 = audio.ctx.currentTime;
+  for (const stem of STEMS) {
+    const g = audio.gains[stem];
+    g.gain.cancelScheduledValues(t0);
+    g.gain.setValueAtTime(g.gain.value, t0);
+    g.gain.linearRampToValueAtTime(0, t0 + Math.max(0.02, fadeMs / 1000));
+    const src = audio.sources[stem];
+    if (src) {
+      try { src.stop(t0 + Math.max(0.05, fadeMs / 1000) + 0.05); } catch (e) { /* ignore */ }
     }
-    setPlaying(true);
+    audio.sources[stem] = null;
   }
+}
 
-  function stopPlayback(fadeMs = 320) {
-    fadeTo({ tone: 0, piano: 0, ambience: 0 }, fadeMs, () => {
-      for (const stem of STEMS) audio.els[stem].pause();
-      applyVolumes();
-    });
-    setPlaying(false);
+async function playSpace(spaceId, opts = {}) {
+  const ctx = ensureCtx();
+  if (!ctx) { toast("This browser cannot play the audio."); return false; }
+  if (ctx.state === "suspended") { try { await ctx.resume(); } catch (e) { /* ignore */ } }
+  setNowLabel("Loading the room…");
+  let buffers;
+  try {
+    buffers = await loadSpaceBuffers(spaceId);
+  } catch (e) {
+    toast("The sound could not be loaded. Check your connection and try again.");
+    setNowLabel("Ready when you are");
+    return false;
   }
+  startSources(spaceId, buffers, opts.fadeMs || 700);
+  audio.playing = true;
+  setPlayingUI(true);
+  return true;
+}
 
-  function setPlaying(on) {
-    audio.playing = on;
-    document.body.classList.toggle("playing", on);
-    const btn = $("#play-btn");
-    btn.setAttribute("aria-label", (on ? "Pause " : "Play ") + current().name);
-    $("#now-label").textContent = on ? "Now playing" : "Ready when you are";
-    if (!on) resetIdle();
-    updateMediaSession();
-    updateTimerUI();
-    notifyNative();
-    if (on) armIdle();
+async function switchToSpace(spaceId, opts = {}) {
+  if (audio.playing) {
+    await playSpace(spaceId, { fadeMs: 900 });
+  } else {
+    loadSpaceBuffers(spaceId).catch(() => {});
   }
+}
 
-  /* ------------------------------------------------------------ media session */
-  function updateMediaSession() {
-    if (!("mediaSession" in navigator)) return;
-    const space = current();
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: space.name,
-        artist: "Healu Sleep",
-        album: "Five quiet places",
-        artwork: [
-          { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }
-        ]
-      });
-      navigator.mediaSession.playbackState = audio.playing ? "playing" : "paused";
-    } catch (e) { /* ignore */ }
+async function pauseAudio(fadeMs = 420) {
+  stopSources(fadeMs);
+  audio.playing = false;
+  setPlayingUI(false);
+  if (audio.ctx) {
+    setTimeout(() => { /* keep the context warm */ }, fadeMs + 100);
   }
+}
 
-  if ("mediaSession" in navigator) {
-    const handlers = {
-      play: () => { if (!audio.playing) startPlayback(); },
-      pause: () => { if (audio.playing) stopPlayback(); },
-      stop: () => { stopPlayback(200); clearTimer(); },
-      nexttrack: () => stepSpace(1),
-      previoustrack: () => stepSpace(-1)
-    };
-    for (const [action, fn] of Object.entries(handlers)) {
-      try { navigator.mediaSession.setActionHandler(action, fn); } catch (e) { /* unsupported */ }
-    }
+function setLayerGain(stem, value) {
+  audio.mix[stem] = clamp(value, 0, 1);
+  if (audio.ctx && audio.playing) {
+    const t0 = audio.ctx.currentTime;
+    audio.gains[stem].gain.cancelScheduledValues(t0);
+    audio.gains[stem].gain.setTargetAtTime(targetGain(stem), t0, 0.06);
   }
+}
 
-  /* ------------------------------------------------------------ timer */
-  const state = {
-    spaceId: "meditation",
-    timerMin: null,
-    timerEnd: null,
-    timerWasPlaying: false
+function setVolume(v) {
+  audio.volume = clamp(v, 0, 1);
+  if (audio.master && audio.ctx) {
+    audio.master.gain.setTargetAtTime(audio.volume, audio.ctx.currentTime, 0.08);
+  }
+}
+
+/* ------------------------------------------------------------ state */
+const state = {
+  spaceId: "meditation",
+  timerMin: null,
+  timerEnd: null,
+  inRoom: false,
+  profile: loadProfile()
+};
+
+let space3d = null;
+let net = null;
+let traveling = false;
+let toastTimer = null;
+let timerInterval = null;
+
+function loadProfile() {
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem("healu.profile") || "null"); } catch (e) { /* ignore */ }
+  const fallback = { nick: randomNick(), animal: "bunny", gender: "neutral", firstRun: true };
+  if (!p || typeof p !== "object") return fallback;
+  return {
+    nick: String(p.nick || randomNick()).slice(0, 18),
+    animal: ["bunny", "cat", "bear", "puppy", "capybara", "fox"].includes(p.animal) ? p.animal : "bunny",
+    gender: ["girl", "boy", "neutral"].includes(p.gender) ? p.gender : "neutral",
+    firstRun: !!p.firstRun
   };
-  let timerInterval = null;
-  let toastTimer = null;
+}
+function saveProfile() {
+  try { localStorage.setItem("healu.profile", JSON.stringify(state.hasProfile ? state.profile : { ...state.profile, firstRun: false })); } catch (e) { /* ignore */ }
+  try { localStorage.setItem("healu.nick", state.profile.nick); } catch (e) { /* ignore */ }
+}
+function randomNick() {
+  const a = ["Quiet", "Still", "Soft", "Amber", "Warm", "Slow", "Gentle", "Pale", "Silent", "Moonlit"];
+  const b = ["Otter", "Fawn", "Heron", "Moth", "Lynx", "Sparrow", "Crane", "Fox", "Doe", "Finch"];
+  return `${a[(Math.random() * a.length) | 0]} ${b[(Math.random() * b.length) | 0]} ${10 + ((Math.random() * 89) | 0)}`;
+}
 
-  function setTimer(minutes) {
-    clearTimer(false);
-    if (minutes === 0) {
-      state.timerMin = 0;
-      state.timerEnd = null;
-      document.querySelectorAll("#timer-chips .chip").forEach((c) => c.classList.toggle("active", c.dataset.min === "0"));
-      toast("All night — the sound keeps going until you stop it.");
-      updateTimerUI();
-      return;
-    }
-    state.timerMin = minutes;
-    state.timerEnd = Date.now() + minutes * 60000;
-    state.timerWasPlaying = audio.playing;
-    document.querySelectorAll("#timer-chips .chip").forEach((c) => c.classList.toggle("active", Number(c.dataset.min) === minutes));
-    if (!audio.playing) {
-      startPlayback();
-      state.timerWasPlaying = true;
-    }
-    timerInterval = setInterval(tickTimer, 1000);
-    tickTimer();
-    toast(minutes >= 60
-      ? `Sleep timer set for ${minutes / 60 === 1 ? "1 hour" : minutes / 60 + " hours"}. It fades out gently.`
-      : `Sleep timer set for ${minutes} minutes. It fades out gently.`);
+function current() { return SPACE_META[state.spaceId] || SPACE_META.meditation; }
+
+/* ------------------------------------------------------------ toast */
+function toast(msg, ms = 4200) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+}
+function setNowLabel(text) { $("#now-label").textContent = text; }
+
+/* ------------------------------------------------------------ home UI */
+function buildRail() {
+  const rail = $("#space-rail");
+  rail.innerHTML = "";
+  SPACE_ORDER.forEach((id) => {
+    const meta = SPACE_META[id];
+    const b = document.createElement("button");
+    b.className = "space-btn";
+    b.dataset.id = id;
+    b.type = "button";
+    b.setAttribute("aria-label", `Enter ${meta.name}`);
+    const look = LOOK[id];
+    b.innerHTML = `<span class="swatch" style="--c1:${look.sky[1]};--c2:${look.glow}"></span>
+      <span class="label"><span class="short">${meta.short}</span><span class="full">${meta.name}</span></span>`;
+    b.addEventListener("click", () => {
+      if (id === state.spaceId) enterRoom(id);
+      else { setSpace(id); enterRoom(id); }
+    });
+    rail.appendChild(b);
+  });
+}
+
+function paintSpace() {
+  const space = current();
+  $("#space-index").textContent = `Space ${String(SPACE_ORDER.indexOf(space) + 1).padStart(2, "0")} / 20`;
+  $("#space-mood").textContent = space.eyebrow;
+  $("#space-title").textContent = space.name;
+  $("#space-sub").textContent = space.sub;
+  $("#space-line").textContent = space.line;
+  $("#space-name-mini").textContent = space.name;
+  $$(".space-btn").forEach((b) => b.setAttribute("aria-current", b.dataset.id === state.spaceId ? "true" : "false"));
+  document.title = `${space.name} · Healu Sleep`;
+  document.body.dataset.space = state.spaceId;
+  backdrop.setSpace(state.spaceId);
+  updateMediaSession();
+}
+
+function setSpace(id) {
+  if (!SPACE_META[id]) return;
+  state.spaceId = id;
+  try { localStorage.setItem("healu.space", id); } catch (e) { /* ignore */ }
+  paintSpace();
+  switchToSpace(id);
+  if (state.inRoom) refreshRoomHud();
+}
+
+/* ------------------------------------------------------------ profile / onboarding */
+const ANIMAL_SVG = {
+  bunny: (c, a) => `<svg viewBox="0 0 64 64"><ellipse cx="24" cy="18" rx="6" ry="16" fill="${c}"/><ellipse cx="40" cy="18" rx="6" ry="16" fill="${c}"/>
+    <ellipse cx="24" cy="18" rx="3" ry="11" fill="${a}"/><ellipse cx="40" cy="18" rx="3" ry="11" fill="${a}"/>
+    <circle cx="32" cy="42" r="18" fill="${c}"/><circle cx="25" cy="40" r="2.4" fill="#2a2233"/><circle cx="39" cy="40" r="2.4" fill="#2a2233"/>
+    <path d="M29 47q3 3 6 0" stroke="#2a2233" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`,
+  cat: (c, a) => `<svg viewBox="0 0 64 64"><path d="M14 30 12 12l16 8z" fill="${c}"/><path d="M50 30 52 12 36 20z" fill="${c}"/>
+    <circle cx="32" cy="40" r="18" fill="${c}"/><circle cx="25" cy="38" r="2.4" fill="#2a2233"/><circle cx="39" cy="38" r="2.4" fill="#2a2233"/>
+    <path d="M32 44l-2 3h4z" fill="${a}"/><path d="M32 47q-4 3-6 0M32 47q4 3 6 0" stroke="#2a2233" stroke-width="1.4" fill="none"/></svg>`,
+  bear: (c, a) => `<svg viewBox="0 0 64 64"><circle cx="18" cy="24" r="8" fill="${c}"/><circle cx="46" cy="24" r="8" fill="${c}"/>
+    <circle cx="18" cy="24" r="4" fill="${a}"/><circle cx="46" cy="24" r="4" fill="${a}"/>
+    <circle cx="32" cy="40" r="18" fill="${c}"/><circle cx="25" cy="38" r="2.4" fill="#2a2233"/><circle cx="39" cy="38" r="2.4" fill="#2a2233"/>
+    <ellipse cx="32" cy="46" rx="5" ry="4" fill="${a}"/></svg>`,
+  puppy: (c, a) => `<svg viewBox="0 0 64 64"><ellipse cx="14" cy="34" rx="8" ry="14" fill="${a}"/><ellipse cx="50" cy="34" rx="8" ry="14" fill="${a}"/>
+    <circle cx="32" cy="38" r="18" fill="${c}"/><circle cx="25" cy="36" r="2.4" fill="#2a2233"/><circle cx="39" cy="36" r="2.4" fill="#2a2233"/>
+    <ellipse cx="32" cy="45" rx="4" ry="3" fill="#2a2233"/><path d="M32 48v3" stroke="#2a2233" stroke-width="1.6"/></svg>`,
+  capybara: (c, a) => `<svg viewBox="0 0 64 64"><circle cx="18" cy="26" r="5" fill="${c}"/><circle cx="46" cy="26" r="5" fill="${c}"/>
+    <rect x="14" y="22" width="36" height="30" rx="16" fill="${c}"/><circle cx="25" cy="36" r="2.2" fill="#2a2233"/><circle cx="39" cy="36" r="2.2" fill="#2a2233"/>
+    <ellipse cx="32" cy="46" rx="6" ry="4" fill="${a}"/></svg>`,
+  fox: (c, a) => `<svg viewBox="0 0 64 64"><path d="M12 32 10 10l18 10z" fill="${c}"/><path d="M52 32 54 10 36 20z" fill="${c}"/>
+    <path d="M32 18 52 32 44 56H20L12 32z" fill="${c}"/><path d="M32 44 44 56H20z" fill="${a}"/>
+    <circle cx="25" cy="36" r="2.4" fill="#2a2233"/><circle cx="39" cy="36" r="2.4" fill="#2a2233"/><circle cx="32" cy="48" r="2" fill="#2a2233"/></svg>`
+};
+
+const ANIMAL_NAMES = { bunny: "Bunny", cat: "Cat", bear: "Bear", puppy: "Puppy", capybara: "Capybara", fox: "Fox" };
+const GENDER_COLORS = {
+  girl: ["#F7C6D9", "#E39CB6"], boy: ["#A8C8F0", "#7BA6D6"], neutral: ["#D9C8F0", "#B29CDF"]
+};
+
+let profileDraft = null;
+
+function openProfile(firstRun) {
+  profileDraft = { ...state.profile };
+  const dlg = $("#profile-dialog");
+  $("#profile-nick").value = profileDraft.nick;
+  renderProfileChoices();
+  $("#profile-continue").textContent = firstRun ? "Start" : "Save";
+  $("#profile-skip").hidden = !!firstRun;
+  dlg.dataset.first = firstRun ? "1" : "0";
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+
+function renderProfileChoices() {
+  const [c, a] = GENDER_COLORS[profileDraft.gender];
+  $$("#profile-gender .seg").forEach((el) => el.classList.toggle("on", el.dataset.gender === profileDraft.gender));
+  const wrap = $("#profile-animals");
+  wrap.innerHTML = "";
+  Object.keys(ANIMAL_SVG).forEach((animal) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "animal-card" + (profileDraft.animal === animal ? " on" : "");
+    b.dataset.animal = animal;
+    b.innerHTML = `<span class="animal-art">${ANIMAL_SVG[animal](c, a)}</span><span class="animal-name">${ANIMAL_NAMES[animal]}</span>`;
+    b.addEventListener("click", () => { profileDraft.animal = animal; renderProfileChoices(); });
+    wrap.appendChild(b);
+  });
+  const preview = $("#profile-preview");
+  if (preview) preview.innerHTML = ANIMAL_SVG[profileDraft.animal](c, a);
+}
+
+function commitProfile() {
+  const nickInput = $("#profile-nick").value.trim();
+  state.profile = {
+    nick: (nickInput || randomNick()).slice(0, 18),
+    animal: profileDraft.animal,
+    gender: profileDraft.gender,
+    firstRun: false
+  };
+  state.hasProfile = true;
+  saveProfile();
+  paintProfileChip();
+  if (space3d && state.inRoom) {
+    space3d.setProfile({ animal: state.profile.animal, gender: state.profile.gender });
+    space3d.setNickname(state.profile.nick);
   }
+  if (net) net.setProfile(state.profile, outfitMask());
+  refreshRoomHud();
+}
 
-  function clearTimer(silent = true) {
+function paintProfileChip() {
+  const [c, a] = GENDER_COLORS[state.profile.gender];
+  const svg = ANIMAL_SVG[state.profile.animal](c, a);
+  $("#profile-chip-art").innerHTML = svg;
+  $("#profile-chip-name").textContent = state.profile.nick;
+  $("#room3d-nick").textContent = state.profile.nick;
+}
+
+/* ------------------------------------------------------------ what you are wearing */
+const OUTFIT_IDS = ["none", "priest", "monk", "suit", "pajamas", "silk", "sheer"];
+const HEAD_IDS = ["none", "headband", "mask", "earplugs", "headset"];
+
+let equip = loadEquip();
+let previewTags = [];
+
+function effectiveEquip() {
+  const res = { outfit: "none", head: "none", blanket: false, pillow: false };
+  if (equip.outfit !== "none" && ownsItem(equip.outfit)) res.outfit = equip.outfit;
+  if (equip.head !== "none" && ownsItem(equip.head)) res.head = equip.head;
+  res.blanket = !!equip.blanket && ownsItem("blanket");
+  res.pillow = !!equip.pillow && ownsItem("pillow");
+  for (const id of previewTags) {
+    const item = ITEM_BY_ID[id];
+    if (!item) continue;
+    if (id === "blanket" || id === "pillow") res[id] = true;
+    else if (OUTFIT_IDS.includes(id)) res.outfit = id;
+    else if (HEAD_IDS.includes(id)) res.head = id;
+  }
+  return res;
+}
+
+function currentFit() { return effectiveEquip(); }
+
+function outfitMask() {
+  const eq = effectiveEquip();
+  return (Math.max(0, OUTFIT_IDS.indexOf(eq.outfit))) |
+         (Math.max(0, HEAD_IDS.indexOf(eq.head)) << 3) |
+         (eq.blanket ? 64 : 0) | (eq.pillow ? 128 : 0);
+}
+
+function applyOutfit() {
+  const mask = outfitMask();
+  if (space3d && state.inRoom) space3d.setEquip(mask);
+  if (net) net.setProfile(state.profile, mask);
+}
+
+function wear(id) {
+  const item = ITEM_BY_ID[id];
+  if (!item) return;
+  if (id === "blanket" || id === "pillow") equip[id] = !equip[id];
+  else if (OUTFIT_IDS.includes(id)) equip.outfit = equip.outfit === id ? "none" : id;
+  else if (HEAD_IDS.includes(id)) equip.head = equip.head === id ? "none" : id;
+  saveEquip(equip);
+  applyOutfit();
+  renderShop();
+}
+
+/* ------------------------------------------------------------ shop */
+function openShop(tab = "shop") {
+  const dlg = $("#shop-dialog");
+  renderShop();
+  setShopTab(tab);
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+
+function setShopTab(tab) {
+  $$("#shop-tabs .tab").forEach((t) => t.classList.toggle("on", t.dataset.tab === tab));
+  $("#shop-pane-shop").hidden = tab !== "shop";
+  $("#shop-pane-travel").hidden = tab !== "travel";
+}
+
+function renderShop() {
+  const owned = ownedSkus();
+  const eq = effectiveEquip();
+  const wrap = $("#shop-items");
+  wrap.innerHTML = "";
+  CATEGORIES.forEach((cat) => {
+    const section = document.createElement("section");
+    section.className = "shop-cat";
+    section.dataset.cat = cat.id;
+    section.innerHTML = `<header class="shop-cat-head"><h3>${cat.label}</h3><span>${cat.hint}</span></header>`;
+    const grid = document.createElement("div");
+    grid.className = "shop-grid";
+    cat.items.forEach((item) => {
+      const isOwned = owned.includes(item.sku);
+      const worn = cat.id === "bed" ? eq[item.id] : (cat.id === "outfit" ? eq.outfit === item.id : eq.head === item.id);
+      const trying = previewTags.includes(item.id);
+      const card = document.createElement("article");
+      card.className = "shop-item" + (isOwned ? " owned" : "") + (worn ? " worn" : "");
+      card.dataset.sku = item.sku;
+      card.innerHTML = `
+        <div class="item-art" style="--a:${item.accent};--b:${item.accent2}">
+          <span class="item-glow"></span><span class="item-glyph">${item.icon}</span>
+        </div>
+        <div class="item-body">
+          <h4>${item.name}</h4>
+          <p>${item.line}</p>
+          <div class="item-foot">
+            <span class="price">${item.price}</span>
+            <div class="item-actions">
+              <button class="btn ghost" data-act="try">${trying ? "Trying" : "Try on"}</button>
+              ${isOwned
+                ? `<button class="btn ${worn ? "worn-btn" : "soft"}" data-act="wear">${worn ? "Worn" : "Wear"}</button>`
+                : `<button class="btn primary" data-act="buy">Buy</button>`}
+            </div>
+          </div>
+        </div>`;
+      card.querySelector("[data-act=try]").addEventListener("click", () => {
+        const i = previewTags.indexOf(item.id);
+        if (i >= 0) previewTags.splice(i, 1);
+        else {
+          // only one outfit and one headwear at a time
+          if (cat.id === "outfit") previewTags = previewTags.filter((t) => !OUTFIT_IDS.includes(t) || t === "none");
+          if (cat.id === "head") previewTags = previewTags.filter((t) => !HEAD_IDS.includes(t) || t === "none");
+          previewTags.push(item.id);
+        }
+        applyOutfit();
+        renderShop();
+      });
+      const wearBtn = card.querySelector("[data-act=wear]");
+      if (wearBtn) wearBtn.addEventListener("click", () => wear(item.id));
+      const buy = card.querySelector("[data-act=buy]");
+      if (buy) buy.addEventListener("click", () => buyItem(item));
+      grid.appendChild(card);
+    });
+    section.appendChild(grid);
+    wrap.appendChild(section);
+  });
+  $("#shop-note").textContent = hasBillingBridge()
+    ? "Purchases are handled by Google Play on this device."
+    : "Purchases happen in the Android app on Google Play. Try anything on here first.";
+}
+
+function buyItem(item) {
+  if (!item) return;
+  const route = startPurchase(item.sku);
+  if (route === "native") { toast("Finishing your purchase with Google Play…"); return; }
+  if (route === "error") { toast("Google Play could not start the purchase."); return; }
+  openPlayInfo(item);
+}
+
+function openPlayInfo(item) {
+  const dlg = $("#play-dialog");
+  $("#play-item").textContent = item.name;
+  $("#play-price").textContent = item.price;
+  $("#play-link").href = PLAY_URL;
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+
+window.addEventListener("healu:purchase", (ev) => {
+  const d = ev.detail || {};
+  if (d.restore) { renderShop(); applyOutfit(); return; }
+  if (d.ok && d.sku) {
+    const item = ALL_ITEMS.find((i) => i.sku === d.sku);
+    if (item) wear(item.id);
+    toast("Bought — it is on your character now.");
+    renderShop();
+    applyOutfit();
+  } else if (d.sku) {
+    toast("The purchase did not go through. Nothing was charged.");
+  }
+});
+
+/* ------------------------------------------------------------ chat */
+const chatMessages = [];
+function addChat(nick, text, self) {
+  chatMessages.push({ nick, text, self, t: Date.now() });
+  if (chatMessages.length > 80) chatMessages.shift();
+  renderChat();
+}
+function renderChat() {
+  const list = $("#chat-list");
+  if (!list) return;
+  list.innerHTML = "";
+  chatMessages.slice(-40).forEach((m) => {
+    const li = document.createElement("li");
+    li.className = m.self ? "self" : "";
+    const n = document.createElement("span");
+    n.className = "chat-nick";
+    n.textContent = m.nick;
+    const t = document.createElement("span");
+    t.className = "chat-text";
+    t.textContent = m.text;
+    li.appendChild(n); li.appendChild(t);
+    list.appendChild(li);
+  });
+  list.scrollTop = list.scrollHeight;
+  const badge = $("#chat-badge");
+  if (badge) {
+    const unread = chatMessages.filter((m) => !m.self && Date.now() - m.t < 4000).length;
+    badge.textContent = unread > 0 ? String(unread) : "";
+    badge.hidden = unread === 0;
+  }
+}
+
+/* ------------------------------------------------------------ 3D room */
+async function ensureSpace3D() {
+  if (space3d) return space3d;
+  const mod = await import("./space3d.js");
+  space3d = new mod.Space3D({
+    canvas: $("#room3d-canvas"),
+    container: $("#room3d"),
+    stickEl: $("#room3d-stick"),
+    profile: { animal: state.profile.animal, gender: state.profile.gender },
+    onTravel: (dest) => travelTo(dest),
+    onTalk: (dest) => openGuide(dest),
+    onMove: (x, z, ry) => { if (net) net.setPose(x, z, ry); },
+    onInsideChange: (inside) => { document.body.classList.toggle("inside", inside); }
+  });
+  space3d.nick = state.profile.nick;
+  space3d.outfitMask = outfitMask();
+  return space3d;
+}
+
+async function enterRoom(id) {
+  if (state.inRoom && state.spaceId === id) return;
+  await ensureSpace3D();
+  if (state.spaceId !== id) { state.spaceId = id; paintSpace(); }
+  const overlay = $("#room3d");
+  overlay.hidden = false;
+  overlay.setAttribute("aria-hidden", "false");
+  document.body.classList.add("in-room");
+  state.inRoom = true;
+  space3d.setProfile({ animal: state.profile.animal, gender: state.profile.gender });
+  space3d.nick = state.profile.nick;
+  space3d.setEquip(outfitMask());
+  space3d.enter(id, state.profile.nick);
+  refreshRoomHud();
+  joinRoom(id);
+  if (!audio.playing) playSpace(id);
+  setTimeout(() => space3d.resize(), 60);
+}
+
+function leaveRoom() {
+  if (!state.inRoom) return;
+  state.inRoom = false;
+  document.body.classList.remove("in-room");
+  const overlay = $("#room3d");
+  overlay.hidden = true;
+  overlay.setAttribute("aria-hidden", "true");
+  if (space3d) space3d.leave();
+  if (net) net.leave();
+  setOnline(1);
+}
+
+function joinRoom(id) {
+  if (!net) {
+    net = new NetRoomProxy();
+  }
+  net.join(id, state.profile, outfitMask());
+}
+
+/* small wrapper so the room networking module is loaded only when needed */
+class NetRoomProxy {
+  constructor() { this.inner = null; this.pending = null; }
+  async ready() {
+    if (this.inner) return this.inner;
+    const mod = await import("./net.js");
+    this.inner = new mod.RoomNet({
+      onPeer: (p) => space3d && space3d.movePeer(p.id, p.x, p.z, p.ry, p.nick, p.outfit, { animal: p.animal, gender: p.gender }),
+      onLeave: (id) => space3d && space3d.removePeer(id),
+      onChat: ({ id, nick, text }) => {
+        addChat(nick, text, false);
+        if (space3d) space3d.showBubble(id, text);
+        const panel = $("#chat");
+        if (panel.classList.contains("collapsed")) {
+          panel.classList.remove("collapsed");
+          setTimeout(() => { const b = $("#chat-badge"); if (b) { b.hidden = false; } }, 10);
+        }
+      },
+      onOnline: (n) => setOnline(n),
+      onStatus: (s) => setTransport(s),
+      onSelf: (nick) => { $("#room3d-nick").textContent = nick; }
+    });
+    if (this.pending) { this.inner.join(this.pending.id); this.inner.setProfile(this.pending.profile, this.pending.outfit); this.pending = null; }
+    return this.inner;
+  }
+  join(id, profile, outfit) {
+    if (this.inner) {
+      this.inner.setProfile(profile, outfit);
+      this.inner.nick = profile.nick;
+      this.inner.join(id);
+    } else this.pending = { id, profile, outfit };
+    this.ready();
+  }
+  leave() { if (this.inner) this.inner.leave(); this.pending = null; }
+  setProfile(profile, outfit) { if (this.inner) this.inner.setProfile(profile, outfit); }
+  setPose(x, z, ry) { if (this.inner) this.inner.setPose(x, z, ry); }
+  chat(text) { return this.inner ? this.inner.chat(text) : null; }
+  get online() { return this.inner ? this.inner.online : 1; }
+}
+
+function setOnline(n) {
+  const el = $("#room3d-online");
+  if (el) el.textContent = `Online: ${n}`;
+}
+function setTransport(s) {
+  document.body.dataset.transport = s;
+  const el = $("#room3d-link");
+  if (!el) return;
+  el.textContent = s === "relay" ? "live" : s === "local" ? "this browser" : "alone";
+}
+
+function refreshRoomHud() {
+  const meta = current();
+  $("#room3d-name").textContent = meta.name;
+  $("#room3d-hz").textContent = meta.sub;
+  $("#room3d-nick").textContent = state.profile.nick;
+  $("#room3d-hint").textContent = "Drag to look · joystick or WASD to walk · step into a cloud, or tap a guide";
+  setOnline(net && net.inner ? net.inner.online : 1);
+}
+
+async function travelTo(dest) {
+  if (traveling || !SPACE_META[dest]) return;
+  traveling = true;
+  const fade = $("#room3d-fade");
+  fade.classList.add("on");
+  await new Promise((r) => setTimeout(r, 420));
+  state.spaceId = dest;
+  try { localStorage.setItem("healu.space", dest); } catch (e) { /* ignore */ }
+  paintSpace();
+  space3d.travelTo(dest);
+  refreshRoomHud();
+  if (net) { net.inner && net.inner.join(dest); }
+  switchToSpace(dest, { fadeMs: 1100 });
+  addChat("Healu", `You walked into ${SPACE_META[dest].name}.`, false, true);
+  setTimeout(() => fade.classList.remove("on"), 260);
+  setTimeout(() => { traveling = false; }, 900);
+}
+
+/* guide dialog: destination + shop */
+function openGuide(dest) {
+  const dlg = $("#guide-dialog");
+  const meta = SPACE_META[dest];
+  $("#guide-name").textContent = meta.name;
+  $("#guide-line").textContent = meta.line;
+  $("#guide-sub").textContent = meta.sub;
+  $("#guide-travel").onclick = () => {
+    dlg.close();
+    travelTo(dest);
+  };
+  $("#guide-shop").onclick = () => { dlg.close(); openShop("shop"); };
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+
+/* ------------------------------------------------------------ map */
+function openMap() {
+  const dlg = $("#map-dialog");
+  const grid = $("#map-grid");
+  grid.innerHTML = "";
+  SPACE_ORDER.forEach((id, i) => {
+    const meta = SPACE_META[id];
+    const look = LOOK[id];
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "map-card" + (id === state.spaceId ? " on" : "");
+    b.dataset.id = id;
+    b.style.setProperty("--c1", look.sky[1]);
+    b.style.setProperty("--c2", look.glow);
+    b.innerHTML = `<span class="map-art"></span><span class="map-num">${String(i + 1).padStart(2, "0")}</span>
+      <span class="map-name">${meta.name}</span><span class="map-hz">${meta.hz}</span>`;
+    b.addEventListener("click", () => {
+      dlg.close();
+      if (state.inRoom) travelTo(id);
+      else { setSpace(id); enterRoom(id); }
+    });
+    grid.appendChild(b);
+  });
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+
+/* ------------------------------------------------------------ timer */
+function setTimer(minutes) {
+  clearTimer(true);
+  if (minutes === 0) {
+    state.timerMin = 0;
+    state.timerEnd = null;
+    $$("#timer-chips .chip").forEach((c) => c.classList.toggle("active", c.dataset.min === "0"));
+    toast("All night — the sound keeps going until you stop it.");
+    updateTimerUI();
+    return;
+  }
+  state.timerMin = minutes;
+  state.timerEnd = Date.now() + minutes * 60000;
+  $$("#timer-chips .chip").forEach((c) => c.classList.toggle("active", Number(c.dataset.min) === minutes));
+  if (!audio.playing) playSpace(state.spaceId);
+  timerInterval = setInterval(tickTimer, 1000);
+  tickTimer();
+  toast(minutes >= 60
+    ? `Sleep timer set for ${minutes / 60 === 1 ? "1 hour" : minutes / 60 + " hours"}. It fades out gently.`
+    : `Sleep timer set for ${minutes} minutes. It fades out gently.`);
+}
+
+function clearTimer(silent) {
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = null;
+  state.timerMin = state.timerEnd = null;
+  $$("#timer-chips .chip").forEach((c) => c.classList.remove("active"));
+  updateTimerUI();
+  if (!silent) toast("Sleep timer off.");
+}
+
+function tickTimer() {
+  if (!state.timerEnd) { updateTimerUI(); return; }
+  const left = (state.timerEnd - Date.now()) / 1000;
+  if (left <= 0) {
     if (timerInterval) clearInterval(timerInterval);
     timerInterval = null;
-    state.timerMin = state.timerEnd = null;
-    document.querySelectorAll("#timer-chips .chip").forEach((c) => c.classList.remove("active"));
-    updateTimerUI();
-    if (!silent) toast("Sleep timer off.");
-  }
-
-  function tickTimer() {
-    if (!state.timerEnd) { updateTimerUI(); return; }
-    const left = (state.timerEnd - Date.now()) / 1000;
-    if (left <= 0) {
-      if (timerInterval) clearInterval(timerInterval);
-      timerInterval = null;
-      state.timerEnd = null;
-      state.timerMin = null;
-      document.querySelectorAll("#timer-chips .chip").forEach((c) => c.classList.remove("active"));
-      // gentle 20 second fade, then stop
-      fadeTo({ tone: 0, piano: 0, ambience: 0 }, 20000, () => {
-        for (const stem of STEMS) audio.els[stem].pause();
-        applyVolumes();
-        setPlaying(false);
-      });
-      $("#now-label").textContent = "Fading out";
-      setTimeout(() => {
-        setPlaying(false);
-        toast("Sleep well. The room is quiet now.");
-      }, 20500);
-      updateTimerUI();
-      return;
-    }
-    updateTimerUI(left);
-  }
-
-  function updateTimerUI(left) {
-    const el = $("#now-timer");
-    if (state.timerEnd) {
-      const l = left != null ? left : (state.timerEnd - Date.now()) / 1000;
-      el.textContent = `${fmt(l)} left · fades out`;
-    } else if (state.timerMin === 0) {
-      el.textContent = "Playing all night";
-    } else {
-      el.textContent = audio.playing ? "" : "";
-    }
-    $("#timer-jump").classList.toggle("active", !!state.timerEnd);
-  }
-
-  /* ------------------------------------------------------------ idle dim */
-  let idleTimer = null;
-  function armIdle() {
-    resetIdle();
-    idleTimer = setTimeout(() => {
-      if (audio.playing) document.body.classList.add("dim");
-    }, 15000);
-  }
-  function resetIdle() {
-    document.body.classList.remove("dim");
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = null;
-  }
-  ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) =>
-    window.addEventListener(ev, () => { if (audio.playing) armIdle(); else resetIdle(); }, { passive: true })
-  );
-
-  /* ------------------------------------------------------------ toast */
-  function toast(msg) {
-    const el = $("#toast");
-    el.textContent = msg;
-    el.classList.add("show");
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("show"), 4200);
-  }
-
-  /* ------------------------------------------------------------ ui */
-  function current() { return SPACES.find((s) => s.id === state.spaceId) || SPACES[0]; }
-
-  function buildRail() {
-    const rail = $("#space-rail");
-    rail.innerHTML = "";
-    SPACES.forEach((s, i) => {
-      const b = document.createElement("button");
-      b.className = "space-btn";
-      b.dataset.id = s.id;
-      b.type = "button";
-      b.setAttribute("aria-label", `Play ${s.name}`);
-      const short = s.short;
-      b.innerHTML = `<span class="swatch"></span><span class="label"><span class="short">${short}</span><span class="full">${s.name}</span></span>`;
-      b.addEventListener("click", () => {
-        if (s.id === state.spaceId) {
-          audio.playing ? stopPlayback() : startPlayback();
-        } else {
-          setSpace(s.id, true);
-        }
-      });
-      rail.appendChild(b);
-    });
-  }
-
-  function paintSpace(space) {
-    $("#space-index").textContent = `Space ${String(SPACES.indexOf(space) + 1).padStart(2, "0")}`;
-    $("#space-mood").textContent = space.eyebrow;
-    $("#space-title").textContent = space.name;
-    $("#space-sub").textContent = space.sub;
-    $("#space-line").textContent = space.line;
-    document.querySelectorAll(".space-btn").forEach((b) =>
-      b.setAttribute("aria-current", b.dataset.id === space.id ? "true" : "false")
-    );
-    $("#play-btn").setAttribute("aria-label", (audio.playing ? "Pause " : "Play ") + space.name);
-    document.title = `${space.name} · Healu Sleep`;
-    document.body.dataset.space = space.id;
-    updateMediaSession();
-    notifyNative();
-  }
-
-  function setSpace(id, autoplay) {
-    if (id === state.spaceId) return;
-    const wasPlaying = audio.playing;
-    state.spaceId = id;
-    try { localStorage.setItem("healu.space", id); } catch (e) { /* ignore */ }
-    saveMix();
-
-    // canvas crossfade
-    canvas.classList.add("fading");
-    const oldScene = scene;
-    setTimeout(() => {
-      scene = new Scene(id);
-      scene.resize(vw, vh);
-      canvas.classList.remove("fading");
-      draw(performance.now());
-      oldScene.built = false;
-    }, 380);
-
-    paintSpace(current());
-
-    if (wasPlaying) {
-      fadeTo({ tone: 0, piano: 0, ambience: 0 }, 420, async () => {
-        loadSpace(id);
-        applyVolumes();
-        try {
-          await Promise.all(STEMS.map((s) => audio.els[s].play().catch(() => false)));
-        } catch (e) { /* ignore */ }
-        fadeTo({ tone: effectiveVolume("tone"), piano: effectiveVolume("piano"), ambience: effectiveVolume("ambience") }, 700);
-        updateMediaSession();
-      });
-    } else {
-      loadSpace(id);
-      if (autoplay) startPlayback();
-    }
-  }
-
-  function stepSpace(dir) {
-    const i = SPACES.findIndex((s) => s.id === state.spaceId);
-    const next = SPACES[(i + dir + SPACES.length) % SPACES.length];
-    setSpace(next.id, audio.playing);
-  }
-
-  function saveMix() {
-    try { localStorage.setItem("healu.mix", JSON.stringify(audio.mix)); } catch (e) { /* ignore */ }
-  }
-
-  function bindMixer() {
-    STEMS.forEach((stem) => {
-      const input = $("#mix-" + stem);
-      const out = $("#val-" + stem);
-      input.value = String(Math.round(audio.mix[stem] * 100));
-      const sync = () => {
-        audio.mix[stem] = Number(input.value) / 100;
-        out.textContent = input.value + "%";
-        input.style.setProperty("--fill", input.value + "%");
-        if (!audio.fade) applyVolumes();
-        saveMix();
-      };
-      input.addEventListener("input", sync);
-      sync();
-    });
-  }
-
-  function bindTimerChips() {
-    document.querySelectorAll("#timer-chips .chip").forEach((chip) => {
-      chip.addEventListener("click", () => {
-        const min = Number(chip.dataset.min);
-        if (chip.classList.contains("active")) { clearTimer(false); return; }
-        setTimer(min);
-      });
-    });
-  }
-
-  function restore() {
-    try {
-      const savedSpace = localStorage.getItem("healu.space");
-      if (savedSpace && SPACES.some((s) => s.id === savedSpace)) state.spaceId = savedSpace;
-      const savedMix = JSON.parse(localStorage.getItem("healu.mix") || "null");
-      if (savedMix && typeof savedMix === "object") {
-        for (const stem of STEMS) {
-          if (typeof savedMix[stem] === "number") audio.mix[stem] = clamp(savedMix[stem], 0, 1);
-        }
+    state.timerEnd = null; state.timerMin = null;
+    $$("#timer-chips .chip").forEach((c) => c.classList.remove("active"));
+    const ctx = audio.ctx;
+    if (ctx) {
+      const t0 = ctx.currentTime;
+      for (const stem of STEMS) {
+        const g = audio.gains[stem];
+        g.gain.cancelScheduledValues(t0);
+        g.gain.setValueAtTime(g.gain.value, t0);
+        g.gain.linearRampToValueAtTime(0, t0 + 20);
       }
-    } catch (e) { /* ignore */ }
+      setTimeout(() => { stopSources(10); audio.playing = false; setPlayingUI(false); }, 20500);
+    }
+    setNowLabel("Fading out");
+    updateTimerUI();
+    return;
   }
+  updateTimerUI(left);
+}
 
-  /* ------------------------------------------------------------ native bridge (Android) */
-  const isNative = !!(window.HealuNative && window.HealuNative.postState);
-  if (isNative) document.documentElement.classList.add("native");
+function updateTimerUI(left) {
+  const el = $("#now-timer");
+  if (state.timerEnd) {
+    const l = left != null ? left : (state.timerEnd - Date.now()) / 1000;
+    el.textContent = `${fmt(l)} left · fades out`;
+  } else if (state.timerMin === 0) {
+    el.textContent = "Playing all night";
+  } else {
+    el.textContent = "";
+  }
+  $("#timer-jump").classList.toggle("active", !!state.timerEnd);
+}
 
-  window.HealuNativeReceive = {
-    play() { if (!audio.playing) startPlayback(); },
-    pause() { if (audio.playing) stopPlayback(220); },
-    toggle() { audio.playing ? stopPlayback() : startPlayback(); },
-    next() { stepSpace(1); },
-    prev() { stepSpace(-1); },
-    stop() { stopPlayback(180); clearTimer(); },
-    setTimer(min) { setTimer(Number(min) || 0); }
+/* ------------------------------------------------------------ playing UI */
+function setPlayingUI(on) {
+  document.body.classList.toggle("playing", on);
+  const btn = $("#play-btn");
+  btn.setAttribute("aria-label", (on ? "Pause " : "Play ") + current().name);
+  $("#now-label").textContent = on ? "Now playing" : "Ready when you are";
+  const roomBtn = $("#room3d-play");
+  if (roomBtn) {
+    roomBtn.classList.toggle("on", on);
+    roomBtn.setAttribute("aria-label", on ? "Pause" : "Play");
+  }
+  updateMediaSession();
+  if (on) armIdle(); else resetIdle();
+}
+
+/* ------------------------------------------------------------ media session */
+function updateMediaSession() {
+  if (!("mediaSession" in navigator)) return;
+  const space = current();
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: space.name,
+      artist: "Healu Sleep",
+      album: "Twenty quiet places",
+      artwork: [
+        { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
+        { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }
+      ]
+    });
+    navigator.mediaSession.playbackState = audio.playing ? "playing" : "paused";
+  } catch (e) { /* ignore */ }
+}
+
+if ("mediaSession" in navigator) {
+  const handlers = {
+    play: () => { if (!audio.playing) playSpace(state.spaceId); },
+    pause: () => { if (audio.playing) pauseAudio(); },
+    stop: () => { pauseAudio(200); clearTimer(true); },
+    nexttrack: () => stepSpace(1),
+    previoustrack: () => stepSpace(-1)
   };
-
-  function notifyNative() {
-    if (!isNative) return;
-    try {
-      const s = current();
-      window.HealuNative.postState(s.name, s.sub, audio.playing);
-    } catch (e) { /* ignore */ }
+  for (const [action, fn] of Object.entries(handlers)) {
+    try { navigator.mediaSession.setActionHandler(action, fn); } catch (e) { /* ignore */ }
   }
+}
 
-  /* ------------------------------------------------------------ install prompt */
-  let deferredPrompt = null;
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-    if (!isNative) $("#install-btn").hidden = false;
+function stepSpace(dir) {
+  const i = SPACE_ORDER.indexOf(state.spaceId);
+  const next = SPACE_ORDER[(i + dir + SPACE_ORDER.length) % SPACE_ORDER.length];
+  if (state.inRoom) travelTo(next);
+  else { setSpace(next); }
+}
+
+/* ------------------------------------------------------------ idle dim */
+let idleTimer = null;
+function armIdle() {
+  resetIdle();
+  idleTimer = setTimeout(() => {
+    if (audio.playing && !state.inRoom) document.body.classList.add("dim");
+  }, 15000);
+}
+function resetIdle() {
+  document.body.classList.remove("dim");
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = null;
+}
+["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) =>
+  window.addEventListener(ev, () => { if (audio.playing) armIdle(); else resetIdle(); }, { passive: true })
+);
+
+/* ------------------------------------------------------------ events */
+function bindUI() {
+  $("#play-btn").addEventListener("click", () => {
+    audio.playing ? pauseAudio() : playSpace(state.spaceId);
   });
+  $("#enter-3d").addEventListener("click", () => enterRoom(state.spaceId));
+  $("#map-btn").addEventListener("click", openMap);
+  $("#mixer-jump").addEventListener("click", () => $("#layers").scrollIntoView({ behavior: "smooth", block: "start" }));
+  $("#timer-jump").addEventListener("click", () => $("#timer").scrollIntoView({ behavior: "smooth", block: "start" }));
+  $("#about-btn").addEventListener("click", () => {
+    const d = $("#about-dialog");
+    d.showModal ? d.showModal() : d.setAttribute("open", "");
+  });
+  $("#about-close").addEventListener("click", () => $("#about-dialog").close());
+
+  $("#profile-btn").addEventListener("click", () => openProfile(false));
+  $("#profile-continue").addEventListener("click", () => {
+    commitProfile();
+    $("#profile-dialog").close();
+  });
+  $("#profile-skip").addEventListener("click", () => $("#profile-dialog").close());
+  $$("#profile-gender .seg").forEach((el) => el.addEventListener("click", () => {
+    profileDraft.gender = el.dataset.gender;
+    renderProfileChoices();
+  }));
+  $("#profile-dialog").addEventListener("close", () => { previewTags = []; applyOutfit(); });
+
+  $("#shop-close").addEventListener("click", () => $("#shop-dialog").close());
+  $$("#shop-tabs .tab").forEach((t) => t.addEventListener("click", () => setShopTab(t.dataset.tab)));
+  $("#play-close").addEventListener("click", () => $("#play-dialog").close());
+  $("#map-close").addEventListener("click", () => $("#map-dialog").close());
+  $("#guide-close").addEventListener("click", () => $("#guide-dialog").close());
+
+  // room hud
+  $("#room3d-exit").addEventListener("click", leaveRoom);
+  $("#room3d-map").addEventListener("click", openMap);
+  $("#room3d-profile").addEventListener("click", () => openProfile(false));
+  $("#room3d-play").addEventListener("click", () => { audio.playing ? pauseAudio() : playSpace(state.spaceId); });
+  $("#room3d-sound").addEventListener("click", () => {
+    const sheet = $("#sound-sheet");
+    sheet.hidden = !sheet.hidden;
+  });
+  $("#chat-toggle").addEventListener("click", () => {
+    const panel = $("#chat");
+    panel.classList.toggle("collapsed");
+    const b = $("#chat-badge"); if (b) b.hidden = true;
+  });
+  $("#chat-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = $("#chat-input");
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    addChat(state.profile.nick, text, true);
+    if (space3d) space3d.showBubble("self", text);
+    if (net) net.chat(text);
+  });
+
+  STEMS.forEach((stem) => {
+    const input = $("#mix-" + stem);
+    const out = $("#val-" + stem);
+    const roomInput = $("#room-mix-" + stem);
+    const sync = (v) => {
+      const val = Number(v);
+      audio.mix[stem] = val / 100;
+      out.textContent = val + "%";
+      input.value = String(val);
+      input.style.setProperty("--fill", val + "%");
+      if (roomInput) { roomInput.value = String(val); roomInput.style.setProperty("--fill", val + "%"); }
+      setLayerGain(stem, val / 100);
+      saveMix();
+    };
+    input.addEventListener("input", () => sync(input.value));
+    if (roomInput) roomInput.addEventListener("input", () => sync(roomInput.value));
+    sync(audio.mix[stem] * 100);
+  });
+
+  const vol = $("#room-volume");
+  vol.addEventListener("input", () => setVolume(Number(vol.value) / 100));
+
+  $$("#timer-chips .chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const min = Number(chip.dataset.min);
+      if (chip.classList.contains("active")) clearTimer(false);
+      else setTimer(min);
+    });
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || state.inRoom) return;
+    if (e.code === "Space") { e.preventDefault(); audio.playing ? pauseAudio() : playSpace(state.spaceId); }
+    else if (e.key === "ArrowRight") stepSpace(1);
+    else if (e.key === "ArrowLeft") stepSpace(-1);
+  });
+
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tickTimer(); });
   $("#install-btn").addEventListener("click", async () => {
     if (!deferredPrompt) return;
     deferredPrompt.prompt();
@@ -1008,58 +1178,142 @@
     deferredPrompt = null;
     $("#install-btn").hidden = true;
   });
+}
 
-  /* ------------------------------------------------------------ events */
-  $("#play-btn").addEventListener("click", () => {
-    audio.playing ? stopPlayback() : startPlayback();
-  });
-  $("#mixer-jump").addEventListener("click", () => $("#layers").scrollIntoView({ behavior: "smooth", block: "start" }));
-  $("#timer-jump").addEventListener("click", () => $("#timer").scrollIntoView({ behavior: "smooth", block: "start" }));
-  $("#about-btn").addEventListener("click", () => { const d = $("#about-dialog"); d.showModal ? d.showModal() : d.setAttribute("open", ""); });
-  $("#about-close").addEventListener("click", () => $("#about-dialog").close());
+function saveMix() {
+  try { localStorage.setItem("healu.mix", JSON.stringify(audio.mix)); } catch (e) { /* ignore */ }
+}
 
-  document.addEventListener("keydown", (e) => {
-    const tag = (e.target && e.target.tagName) || "";
-    if (tag === "INPUT" || tag === "TEXTAREA") return;
-    if (e.code === "Space") { e.preventDefault(); audio.playing ? stopPlayback() : startPlayback(); }
-    else if (e.key === "ArrowRight") stepSpace(1);
-    else if (e.key === "ArrowLeft") stepSpace(-1);
-    else if (e.key.toLowerCase() === "t") setTimer(30);
-  });
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (!(window.HealuNative && window.HealuNative.postState)) $("#install-btn").hidden = false;
+});
 
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) {
-      tickTimer();
-      draw(performance.now());
-    }
-    notifyNative();
-  });
+/* ------------------------------------------------------------ native bridge */
+const isNative = !!(window.HealuNative && window.HealuNative.postState);
+if (isNative) document.documentElement.classList.add("native");
 
-  window.addEventListener("pagehide", () => { notifyNative(); });
+window.HealuNativeReceive = {
+  play() { if (!audio.playing) playSpace(state.spaceId); },
+  pause() { if (audio.playing) pauseAudio(220); },
+  toggle() { audio.playing ? pauseAudio() : playSpace(state.spaceId); },
+  next() { stepSpace(1); },
+  prev() { stepSpace(-1); },
+  stop() { pauseAudio(180); clearTimer(true); },
+  setTimer(min) { setTimer(Number(min) || 0); }
+};
 
-  /* ------------------------------------------------------------ boot */
-  restore();
+function notifyNative() {
+  if (!isNative) return;
+  try { window.HealuNative.postState(current().name, current().sub, audio.playing); } catch (e) { /* ignore */ }
+}
+
+/* ------------------------------------------------------------ boot */
+let backdrop = null;
+
+function boot() {
+  state.hasProfile = !state.profile.firstRun;
+  try {
+    const saved = localStorage.getItem("healu.space");
+    if (saved && SPACE_META[saved]) state.spaceId = saved;
+    const mix = JSON.parse(localStorage.getItem("healu.mix") || "null");
+    if (mix) for (const s of STEMS) if (typeof mix[s] === "number") audio.mix[s] = clamp(mix[s], 0, 1);
+  } catch (e) { /* ignore */ }
+
+  backdrop = new Backdrop($("#scene"));
   buildRail();
-  bindMixer();
-  bindTimerChips();
-  paintSpace(current());
-  resize();
-  loadSpace(state.spaceId);
-  requestAnimationFrame(loop);
+  bindUI();
+  paintSpace();
+  paintProfileChip();
+  setPlayingUI(false);
+  updateTimerUI();
   document.body.classList.add("ready");
-  updateMediaSession();
-  notifyNative();
 
-  // read-only hook used by the build's automated checks
-  window.HealuSleep = {
-    get state() { return { spaceId: state.spaceId, playing: audio.playing, timerEnd: state.timerEnd }; },
-    get layers() { return STEMS.map((s) => ({ stem: s, paused: audio.els[s].paused, t: audio.els[s].currentTime, v: audio.els[s].volume })); },
-    get mix() { return { ...audio.mix }; }
-  };
+  (function frame(now) {
+    backdrop.draw(now);
+    requestAnimationFrame(frame);
+  })(performance.now());
+
+  if (!state.hasProfile) {
+    setTimeout(() => openProfile(true), 420);
+  } else if (net === null) {
+    /* nothing joins until a room is entered */
+  }
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("sw.js").catch(() => { /* offline caching unavailable */ });
     });
   }
-})();
+
+  // a small read-only surface used by the automated checks
+  window.HealuSleep = {
+    get state() {
+      return { spaceId: state.spaceId, playing: audio.playing, timerEnd: state.timerEnd, inRoom: state.inRoom, profile: { ...state.profile } };
+    },
+    get layers() {
+      return STEMS.map((s) => ({
+        stem: s,
+        playing: !!(audio.sources[s]),
+        gain: audio.dynamic ? 0 : (audio.ctx ? +(audio.gains[s].gain.value.toFixed(3)) : 0),
+        t: audio.playing ? (performance.now() - audio.startedAt) / 1000 : 0
+      }));
+    },
+    get mix() { return { ...audio.mix }; },
+    get room() { return space3d ? space3d.debug() : null; },
+    get scene3d() { return space3d; },
+    get online() { return net && net.inner ? net.inner.online : 1; },
+    get seams() { return { ...audio.seams }; },
+    get profile() { return { ...state.profile }; },
+    get owned() { return ownedSkus(); },
+    get outfit() { return currentFit(); },
+    get equip() { return { ...equip }; },
+    test: {
+      openProfile: (first) => openProfile(!!first),
+      setProfile: (nick, animal, gender) => {
+        state.profile = { nick: nick || state.profile.nick, animal: animal || state.profile.animal, gender: gender || state.profile.gender, firstRun: false };
+        saveProfile(); paintProfileChip();
+        if (space3d && state.inRoom) {
+          space3d.setProfile({ animal: state.profile.animal, gender: state.profile.gender });
+          space3d.setNickname(state.profile.nick);
+        }
+        if (net) net.setProfile(state.profile, outfitMask());
+      },
+      enter: (id) => enterRoom(id || state.spaceId),
+      leave: () => leaveRoom(),
+      travel: (id) => travelTo(id),
+      chat: (text) => {
+        addChat(state.profile.nick, text, true);
+        if (space3d) space3d.showBubble("self", text);
+        if (net) net.chat(text);
+      },
+      online: () => (net && net.inner ? net.inner.online : 1),
+      peers: () => (space3d ? space3d.debug().peers : []),
+      guide: (dest) => openGuide(dest),
+      shop: () => openShop("shop"),
+      buy: (sku) => buyItem(ALL_ITEMS.find((i) => i.sku === sku)),
+      own: (sku) => { const list = markOwned(sku); const item = ALL_ITEMS.find((i) => i.sku === sku); if (item) wear(item.id); renderShop(); applyOutfit(); return list; },
+      wear: (tags) => { previewTags = tags.slice(); applyOutfit(); renderShop(); },
+      seamReport: () => audio.seams,
+      async continuity(ms = 6000, stepMs = 80) {
+        if (!audio.analyser) return [];
+        const buf = new Float32Array(audio.analyser.fftSize);
+        const out = [];
+        const end = performance.now() + ms;
+        while (performance.now() < end) {
+          audio.analyser.getFloatTimeDomainData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+          out.push({ t: +(performance.now() - audio.startedAt).toFixed(0), rms: +Math.sqrt(sum / buf.length).toFixed(5) });
+          await new Promise((r) => setTimeout(r, stepMs));
+        }
+        return out;
+      }
+    }
+  };
+  notifyNative();
+}
+
+boot();

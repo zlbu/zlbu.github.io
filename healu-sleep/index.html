@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#070B14" />
-<title>Healu Sleep — Five quiet places for a long night</title>
-<meta name="description" content="Five immersive sleep spaces — each with its own tone, soft piano and ambient air. Mix the layers, set a timer, and let the night go quiet." />
+<meta name="theme-color" content="#070610" />
+<title>Healu Sleep — twenty quiet places for a long night</title>
+<meta name="description" content="Twenty dreamy sleep spaces — rooms, temples, forests and rooftops — each with its own tone, soft piano and air. Walk them in 3D with a little animal, meet whoever is there, and let the night go quiet." />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icons/favicon.png" sizes="64x64" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -13,11 +13,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="Healu Sleep" />
 <meta property="og:title" content="Healu Sleep" />
-<meta property="og:description" content="Five quiet places for a long night." />
+<meta property="og:description" content="Twenty quiet places for a long night." />
 <meta property="og:image" content="icons/icon-512.png" />
 <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body data-space="meditation">
 <canvas id="scene" aria-hidden="true"></canvas>
 <div class="veil" aria-hidden="true"></div>
 
@@ -25,29 +25,31 @@
   <header class="topbar">
     <a class="brand" href="#top" aria-label="Healu Sleep home">
       <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-        <defs>
-          <linearGradient id="bm" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#F6D6A8"/><stop offset="1" stop-color="#C99A62"/>
-          </linearGradient>
-        </defs>
+        <defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#FBE3C4"/><stop offset="1" stop-color="#C9A6E0"/>
+        </linearGradient></defs>
         <path d="M22.6 21.9A11 11 0 0 1 12.9 5.2a11.3 11.3 0 1 0 12.6 14.9 11 11 0 0 1-2.9 1.8z" fill="url(#bm)"/>
-        <circle cx="24.6" cy="8.4" r="1.15" fill="#F6D6A8" opacity=".9"/>
+        <circle cx="24.6" cy="8.4" r="1.15" fill="#FBE3C4" opacity=".9"/>
       </svg>
       <span class="brand-text">Healu Sleep</span>
     </a>
     <div class="topbar-right">
+      <button class="avatar-chip" id="profile-btn" aria-haspopup="dialog" aria-label="Your character">
+        <span class="chip-art" id="profile-chip-art"></span>
+        <span class="chip-name" id="profile-chip-name">You</span>
+      </button>
       <button class="ghost-btn" id="install-btn" hidden>Install</button>
       <button class="ghost-btn" id="about-btn" aria-haspopup="dialog">About</button>
     </div>
   </header>
 
   <main id="top">
-    <section class="stage" id="stage">
+    <section class="stage">
       <div class="stage-copy">
-        <p class="eyebrow"><span id="space-index">Space 01</span><span class="dot">·</span><span id="space-mood">Tonight</span></p>
+        <p class="eyebrow"><span id="space-index">Space 01 / 20</span><span class="dot">·</span><span id="space-mood">Stillness</span></p>
         <h1 class="space-title" id="space-title">Meditation Room</h1>
         <p class="space-sub" id="space-sub">432 Hz · Breathing light</p>
-        <p class="space-line" id="space-line">A low, warm hum and a slow pulse of amber light. Stay a while, until your shoulders drop.</p>
+        <p class="space-line" id="space-line">A low, warm hum and a slow pulse of amber light.</p>
 
         <div class="stage-actions">
           <button class="play-orb" id="play-btn" aria-label="Play Meditation Room">
@@ -61,44 +63,39 @@
         </div>
 
         <div class="quick-chips">
+          <button class="chip primary" id="enter-3d">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 12.2 20 8M12 12.2 4 8M12 12.2v8.3" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".7"/></svg>
+            Enter 3D space
+          </button>
+          <button class="chip" id="map-btn">All 20 places</button>
           <button class="chip" id="mixer-jump">Mix layers</button>
           <button class="chip" id="timer-jump">Sleep timer</button>
         </div>
       </div>
 
-      <nav class="space-rail" id="space-rail" aria-label="Choose a sleep space"></nav>
-
+      <nav class="space-rail" id="space-rail" aria-label="Choose a place"></nav>
     </section>
 
     <div class="sheet">
       <section class="card" id="layers">
         <div class="card-head">
           <h2>Sound layers</h2>
-          <p>Each space is three quiet parts. Bring up what you like, let the rest fall away.</p>
+          <p>Every place is three quiet parts. Bring up what you like, let the rest fall away.</p>
         </div>
         <div class="layer-list">
           <div class="layer">
-            <div class="layer-top">
-              <span class="layer-name">Frequency</span>
-              <span class="layer-val" id="val-tone">55%</span>
-            </div>
+            <div class="layer-top"><span class="layer-name">Frequency</span><span class="layer-val" id="val-tone">55%</span></div>
             <p class="layer-desc">The room's steady tone</p>
             <input type="range" id="mix-tone" min="0" max="100" value="55" step="1" aria-label="Frequency layer volume" />
           </div>
           <div class="layer">
-            <div class="layer-top">
-              <span class="layer-name">Soft Piano</span>
-              <span class="layer-val" id="val-piano">60%</span>
-            </div>
+            <div class="layer-top"><span class="layer-name">Soft Piano</span><span class="layer-val" id="val-piano">60%</span></div>
             <p class="layer-desc">Sparse, slow notes</p>
             <input type="range" id="mix-piano" min="0" max="100" value="60" step="1" aria-label="Soft piano layer volume" />
           </div>
           <div class="layer">
-            <div class="layer-top">
-              <span class="layer-name">Space Ambience</span>
-              <span class="layer-val" id="val-ambience">70%</span>
-            </div>
-            <p class="layer-desc">Air, water, and distance</p>
+            <div class="layer-top"><span class="layer-name">Space Ambience</span><span class="layer-val" id="val-ambience">70%</span></div>
+            <p class="layer-desc">Air, water and distance</p>
             <input type="range" id="mix-ambience" min="0" max="100" value="70" step="1" aria-label="Space ambience layer volume" />
           </div>
         </div>
@@ -123,15 +120,11 @@
           <p class="yt-kicker">More from Healu</p>
           <h2>Long nights, on YouTube</h2>
           <p>Ten-hour sleep mixes and slow ambient sessions, if you would rather leave a screen playing.</p>
-          <a class="link-btn" href="https://www.youtube.com/@healyousleep" target="_blank" rel="noopener">
-            Open @healyousleep
+          <a class="link-btn" href="https://www.youtube.com/@healyousleep" target="_blank" rel="noopener">Open @healyousleep
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 6.5 19 12l-5.5 5.5M18.2 12H5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
         </div>
-        <div class="yt-art" aria-hidden="true">
-          <div class="yt-disc"></div>
-          <div class="yt-glow"></div>
-        </div>
+        <div class="yt-art" aria-hidden="true"><div class="yt-disc"></div><div class="yt-glow"></div></div>
       </section>
 
       <footer class="foot">
@@ -143,7 +136,8 @@
         <div class="foot-links">
           <a href="privacy.html">Privacy</a>
           <a href="https://www.youtube.com/@healyousleep" target="_blank" rel="noopener">YouTube</a>
-          <span>v1.0.0</span>
+          <span id="space-name-mini">Meditation Room</span>
+          <span>v1.1.0</span>
         </div>
       </footer>
     </div>
@@ -152,23 +146,169 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<dialog class="about" id="about-dialog" aria-labelledby="about-title">
-  <div class="about-inner">
+<!-- ------------------------------------------------------------ the 3D room -->
+<div class="room3d" id="room3d" hidden aria-hidden="true">
+  <canvas id="room3d-canvas"></canvas>
+  <div class="room3d-top">
+    <button class="glass-btn back" id="room3d-exit" aria-label="Leave the room">‹ Leave</button>
+    <div class="room3d-title">
+      <span id="room3d-name">Meditation Room</span>
+      <span class="pill" id="room3d-online">Online: 1</span>
+      <span class="pill soft" id="room3d-link">alone</span>
+    </div>
+    <div class="room3d-tools">
+      <button class="glass-btn" id="room3d-play" aria-label="Play or pause">♪</button>
+      <button class="glass-btn" id="room3d-sound" aria-label="Sound levels">Levels</button>
+      <button class="glass-btn" id="room3d-profile" aria-label="Your character"><span id="room3d-nick">You</span></button>
+      <button class="glass-btn" id="room3d-map" aria-label="All places">Places</button>
+    </div>
+  </div>
+
+  <p class="room3d-hint" id="room3d-hint">Drag to look · joystick or WASD to walk · step into a cloud, or tap a guide</p>
+  <p class="room3d-sub" id="room3d-hz">432 Hz · Breathing amber light</p>
+
+  <div class="room3d-stick" id="room3d-stick" aria-hidden="true"><div class="stick-knob"></div></div>
+
+  <section class="chat collapsed" id="chat" aria-label="Room chat">
+    <header>
+      <button class="chat-toggle" id="chat-toggle" aria-expanded="false">
+        <span>Room chat</span><span class="chat-badge" id="chat-badge" hidden></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <ul id="chat-list" aria-live="polite"></ul>
+    <form id="chat-form">
+      <input id="chat-input" maxlength="180" placeholder="Say something quiet…" autocomplete="off" />
+      <button type="submit" aria-label="Send">Send</button>
+    </form>
+  </section>
+
+  <div class="sound-sheet" id="sound-sheet" hidden>
+    <p class="sound-title">Sound</p>
+    <label class="sound-row"><span>Master</span><input type="range" id="room-volume" min="0" max="100" value="95" /></label>
+    <label class="sound-row"><span>Frequency</span><input type="range" id="room-mix-tone" min="0" max="100" value="55" /></label>
+    <label class="sound-row"><span>Piano</span><input type="range" id="room-mix-piano" min="0" max="100" value="60" /></label>
+    <label class="sound-row"><span>Ambience</span><input type="range" id="room-mix-ambience" min="0" max="100" value="70" /></label>
+  </div>
+
+  <div class="room3d-fade" id="room3d-fade" aria-hidden="true"></div>
+</div>
+
+<!-- ------------------------------------------------------------ character -->
+<dialog class="modal profile" id="profile-dialog" aria-labelledby="profile-title">
+  <div class="modal-inner">
+    <p class="modal-kicker">Your little traveller</p>
+    <h2 id="profile-title">Choose who walks with you</h2>
+    <p class="modal-lead">A name, a feeling, and a small animal to be. You can change all of it later.</p>
+
+    <label class="field">
+      <span>Nickname</span>
+      <input id="profile-nick" maxlength="18" placeholder="Quiet Otter 42" autocomplete="off" />
+    </label>
+
+    <div class="seg-row" id="profile-gender" role="group" aria-label="Gender">
+      <button class="seg" data-gender="girl" type="button">Girl</button>
+      <button class="seg" data-gender="boy" type="button">Boy</button>
+      <button class="seg" data-gender="neutral" type="button">Neutral</button>
+    </div>
+
+    <div class="animal-grid" id="profile-animals"></div>
+    <div class="profile-foot">
+      <div class="profile-preview" id="profile-preview" aria-hidden="true"></div>
+      <div class="profile-actions">
+        <button class="btn ghost" id="profile-skip" type="button">Not now</button>
+        <button class="btn primary" id="profile-continue" type="button">Start</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------ shop -->
+<dialog class="modal shop" id="shop-dialog" aria-labelledby="shop-title">
+  <div class="modal-inner">
+    <header class="shop-head">
+      <div>
+        <p class="modal-kicker">The guides' little wardrobe</p>
+        <h2 id="shop-title">Cozy Sleep Shop</h2>
+      </div>
+      <button class="icon-close" id="shop-close" aria-label="Close">×</button>
+    </header>
+    <div class="tabs" id="shop-tabs" role="tablist">
+      <button class="tab on" data-tab="shop" type="button">Wardrobe</button>
+      <button class="tab" data-tab="travel" type="button">Where to?</button>
+    </div>
+    <div id="shop-pane-shop">
+      <div id="shop-items"></div>
+      <p class="shop-note" id="shop-note"></p>
+    </div>
+    <div id="shop-pane-travel" hidden>
+      <p class="modal-lead">Twenty places, four cloud pillars in each. Step into a cloud to travel, or pick any place from the map.</p>
+      <button class="btn primary wide" id="shop-map" type="button">Open the place map</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------ play store info -->
+<dialog class="modal small" id="play-dialog" aria-labelledby="play-title">
+  <div class="modal-inner">
+    <p class="modal-kicker">Google Play</p>
+    <h2 id="play-title">Buy inside the app</h2>
+    <p class="modal-lead"><strong id="play-item">This item</strong> <span id="play-price"></span> is bought through Google Play inside the Healu Sleep Android app.</p>
+    <p class="modal-lead soft">In this browser you can try everything on for free. Nothing is charged, and nothing is unlocked here.</p>
+    <div class="modal-actions">
+      <a class="btn ghost" id="play-link" href="https://play.google.com/store/apps/details?id=kr.co.healusleep.app" target="_blank" rel="noopener">Open Google Play</a>
+      <button class="btn primary" id="play-close" type="button">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------ guide -->
+<dialog class="modal small" id="guide-dialog" aria-labelledby="guide-title">
+  <div class="modal-inner">
+    <p class="modal-kicker">The guide by the cloud</p>
+    <h2 id="guide-title"><span id="guide-name">Desert Oasis</span></h2>
+    <p class="guide-sub" id="guide-sub">528 Hz · Starlit dunes</p>
+    <p class="modal-lead" id="guide-line">Cool air over the sand.</p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="guide-shop" type="button">Cozy shop</button>
+      <button class="btn primary" id="guide-travel" type="button">Travel there</button>
+      <button class="btn quiet" id="guide-close" type="button">Stay</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------ map -->
+<dialog class="modal map" id="map-dialog" aria-labelledby="map-title">
+  <div class="modal-inner">
+    <header class="shop-head">
+      <div>
+        <p class="modal-kicker">Twenty places</p>
+        <h2 id="map-title">Where would you sleep tonight?</h2>
+      </div>
+      <button class="icon-close" id="map-close" aria-label="Close">×</button>
+    </header>
+    <div class="map-grid" id="map-grid"></div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------ about -->
+<dialog class="about modal small" id="about-dialog" aria-labelledby="about-title">
+  <div class="modal-inner">
     <h2 id="about-title">Healu Sleep</h2>
-    <p class="about-lead">Five spaces, each with its own tone, soft piano and ambient air. Pick one, mix the layers, and set a timer.</p>
+    <p class="modal-lead">Twenty places, each with its own tone, soft piano and ambient air. Pick one, mix the layers, set a timer, and walk around if you like.</p>
     <dl class="about-facts">
       <div><dt>Audio</dt><dd>Seamless loops, played on your device. Nothing is streamed, and nothing is recorded.</dd></div>
-      <div><dt>Background</dt><dd>Keep playing with the screen off. Controls stay on your lock screen.</dd></div>
-      <div><dt>Data</dt><dd>No account, no ads, no tracking. Your mix is saved on this device only.</dd></div>
+      <div><dt>Rooms</dt><dd>Step into a cloud pillar to travel. Other people in the same room appear as their own little animals.</dd></div>
+      <div><dt>Data</dt><dd>No account, no ads, no tracking. Your character, mix and room name stay on this device.</dd></div>
     </dl>
     <p class="about-fine">Healu Sleep is a wellbeing app for rest and relaxation. It is not a medical device and does not diagnose or treat any condition. Please do not use it while driving or operating machinery.</p>
-    <div class="about-actions">
+    <div class="modal-actions">
       <a class="link-btn" href="privacy.html">Privacy policy</a>
       <button class="chip" id="about-close">Close</button>
     </div>
   </div>
 </dialog>
 
-<script src="app.js" defer></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

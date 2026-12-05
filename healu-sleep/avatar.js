@@ -750,17 +750,13 @@ export class Avatar {
     const pearl = new THREE.MeshPhongMaterial({ color: 0xf4ecff, shininess: 120, specular: 0xffffff });
     const silk = lam(stage >= 3 ? 0xf6dfa8 : stage >= 2 ? 0xcfc0f0 : 0xf7dce8, { side: THREE.DoubleSide });
 
-    // a chest plate and shoulder caps
+    // gold shoulder caps and a short cape — never over the face or the chest
     if (stage >= 2) {
-      const chest = mesh(latheGeo("chestPlate", [[0.02, 0], [0.2, 0.02], [0.27, 0.12], [0.22, 0.3], [0.02, 0.34]]),
-        stage >= 3 ? gold : pearl, 0, 0.82, 0.06, 1, 1, 0.6);
-      grp.add(chest);
       for (const sx of [-1, 1]) {
-        grp.add(mesh(GEO.sphHi, stage >= 3 ? gold : pearl, sx * 0.33 * w, 1.02, 0, 0.13, 0.1, 0.13));
+        grp.add(mesh(GEO.sphHi, stage >= 3 ? gold : pearl, sx * 0.34 * w, 1.06, -0.02, 0.12, 0.08, 0.12));
       }
-      // a short cape at the back
-      const cape = mesh(new THREE.ConeGeometry(0.4 * w, 0.7, 16, 1, true), silk, 0, 0.92, -0.16);
-      cape.scale.set(1, 1, 0.7);
+      const cape = mesh(new THREE.ConeGeometry(0.38 * w, 0.72, 16, 1, true), silk, 0, 0.94, -0.22);
+      cape.scale.set(1, 1, 0.6);
       grp.add(cape);
     }
     // wings: buds, then a spread, then wings of light
@@ -771,11 +767,12 @@ export class Avatar {
     this.wings = [];
     for (const sx of [-1, 1]) {
       const wing = new THREE.Group();
-      wing.position.set(sx * 0.22 * w, 1.02, -0.18);
+      wing.position.set(sx * 0.34 * w, 1.04, -0.26);
+      wing.rotation.y = sx * 0.42;
       const feathers = stage >= 3 ? 6 : stage >= 2 ? 5 : 2;
       for (let i = 0; i < feathers; i++) {
         const len = (stage >= 3 ? 0.72 : stage >= 2 ? 0.52 : 0.26) * (1 - i * 0.08);
-        const f = mesh(new THREE.ConeGeometry(0.12, len, 8), wingMat, 0, len * 0.4, -i * 0.05);
+        const f = mesh(new THREE.ConeGeometry(0.11, len, 8), wingMat, sx * len * 0.35, len * 0.42, -i * 0.05);
         f.rotation.z = sx * (0.5 + i * 0.14);
         f.rotation.x = -0.4 - i * 0.06;
         wing.add(f);

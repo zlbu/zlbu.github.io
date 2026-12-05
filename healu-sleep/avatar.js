@@ -692,7 +692,7 @@ export class Avatar {
     this.haloRing.position.y = 2.02;
     g.add(this.haloRing);
     // a soft glow behind the ring
-    this.haloGlow = sprite(glowTexture(), 0xffd27a, 0.5, 1.35);
+    this.haloGlow = sprite(glowTexture(), 0xffd27a, 0.24, 0.86);
     this.haloGlow.position.y = 2.02;
     g.add(this.haloGlow);
     // and the number
@@ -765,7 +765,7 @@ export class Avatar {
     }
     // wings: buds, then a spread, then wings of light
     const wingMat = stage >= 3
-      ? new THREE.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+      ? new THREE.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
       : stage >= 2 ? new THREE.MeshPhongMaterial({ color: 0xf6f0ff, shininess: 60, specular: 0xffffff, side: THREE.DoubleSide })
       : lam(0xffffff, { side: THREE.DoubleSide });
     this.wings = [];
@@ -800,8 +800,8 @@ export class Avatar {
       bigRing.position.y = 2.1;
       grp.add(bigRing);
       this.greatRing = bigRing;
-      const glow = sprite(glowTexture(), 0xffe0a0, 0.45, 2.6);
-      glow.position.y = 0.6;
+      const glow = sprite(glowTexture(), 0xffe0a0, 0.2, 1.5);
+      glow.position.set(0, 0.9, -0.55);
       grp.add(glow);
     }
     // a floor ring that marks a hundred-level guardian
@@ -818,7 +818,7 @@ export class Avatar {
   applyLevelSparks(level) {
     if (this.sparkGroup) { this.group.remove(this.sparkGroup); this.sparkGroup = null; }
     if (level <= 0) return;
-    const count = Math.min(46, 8 + (level % 10) * 4 + Math.min(20, level * 0.2));
+    const count = Math.min(30, 8 + (level % 10) * 3 + Math.min(8, level * 0.08));
     const pos = new Float32Array(count * 3);
     const seed = new Float32Array(count);
     for (let i = 0; i < count; i++) {
@@ -831,7 +831,7 @@ export class Avatar {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     const pts = new THREE.Points(geo, new THREE.PointsMaterial({
-      color: level % 10 >= 7 ? 0xfff0b0 : 0xdfe8ff, size: 0.09,
+      color: level % 10 >= 7 ? 0xfff0b0 : 0xdfe8ff, size: 0.075,
       map: glowTexture(), transparent: true, opacity: 0.9, depthWrite: false,
       blending: THREE.AdditiveBlending, fog: false
     }));
@@ -880,7 +880,7 @@ export class Avatar {
         arr.array[i * 3 + 2] = Math.sin(a) * (0.55 + Math.cos(t * 1.1 + seed[i]) * 0.12);
       }
       arr.needsUpdate = true;
-      this.sparkGroup.material.opacity = 0.55 + 0.35 * Math.sin(t * 2.6);
+      this.sparkGroup.material.opacity = 0.38 + 0.22 * Math.sin(t * 2.6);
     }
     // the little lightning
     if (this.miniBolt) {
@@ -940,7 +940,7 @@ export class Avatar {
     const k = 1 + pop * 0.35;
     this.scoreGroup.scale.setScalar(k);
     const pulse = 0.75 + 0.25 * Math.sin(t * 2.2);
-    this.haloGlow.material.opacity = (0.35 + pop * 0.4) * pulse;
+    this.haloGlow.material.opacity = (0.18 + pop * 0.3) * pulse;
     ring.material.opacity = 0.75 + 0.25 * pulse;
     if (this.scoreLabel) {
       this.scoreLabel.position.y = 2.22 + Math.sin(t * 1.4) * 0.02 + pop * 0.1;

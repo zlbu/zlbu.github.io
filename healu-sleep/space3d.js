@@ -440,7 +440,7 @@ export class Space3D {
     this.lastVisiblePick = 0;
     this.updaters = [];
     this.input = { keys: new Set() };
-    this.yaw = 0; this.pitch = 0.44; this.dist = 13.6;
+    this.yaw = 0; this.pitch = 0.44; this.dist = 13.6; this.baseDist = 13.6;
     this.vel = new THREE.Vector3();
     this.moveTarget = null;
     this.moveQueue = null;
@@ -643,10 +643,18 @@ export class Space3D {
 
   addTag(avatar, text, isSelf) {
     const tag = textSprite(text, { size: 38, height: 0.3, color: isSelf ? "#FFEFD6" : "#E9ECFF", depth: true });
-    tag.position.set(0, 2.58, 0);
     tag.userData.isTag = true;
     avatar.group.add(tag);
+    this.fitTag(avatar, tag);
     return tag;
+  }
+
+  /* a name stays the same size on screen however tall the guardian grows */
+  fitTag(avatar, tag) {
+    if (!tag) return;
+    const sc = avatar.group.scale.x || 1;
+    tag.scale.setScalar(1 / sc);
+    tag.position.set(0, 2.58 / sc, 0);
   }
 
   setNickname(nick) {
@@ -663,11 +671,16 @@ export class Space3D {
     this.haloScore = value;
     this.level = value;
     if (this.self) { this.self.setScore(value); this.self.setLevel(value); }
+    const tier = Math.min(3, Math.floor(value / 100));
+    if (this.baseDist) this.dist = this.baseDist * (1 + 0.3 * tier);
     for (const [, p] of this.avatars) {
       if (p.isSelf) continue;
       p.avatar.setScore(p.halo != null ? p.halo : value);
       p.avatar.setLevel(p.level != null ? p.level : value);
+      this.fitTag(p.avatar, p.tag);
     }
+    const mine = this.avatars.get("self");
+    if (mine) this.fitTag(mine.avatar, mine.tag);
   }
 
   setLevel(n) { this.setHalo(n); }

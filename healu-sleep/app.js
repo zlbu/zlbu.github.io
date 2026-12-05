@@ -1,8 +1,9 @@
 /* Healu Sleep — home screen, seamless audio engine, rooms, chat and shop. */
 
-import { SPACE_ORDER, SPACE_META } from "./meta.js";
+import { SPACE_ORDER, SPACE_META, FAMILY } from "./meta.js";
 import { ownerStats, initOwner, openOwner } from "./admin.js";
 import { CATEGORIES, ALL_ITEMS, ITEM_BY_ID, ownedSkus, markOwned, ownsItem, loadEquip, saveEquip, startPurchase, hasBillingBridge, PLAY_URL } from "./shop.js";
+import { loadPoints, savePoints, recordNight, recordPurchase, resetPoints, dayKey } from "./points.js";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -35,7 +36,29 @@ const LOOK = {
   cliff: { sky: ["#061018", "#1a3048", "#0a1824"], glow: "#8FD8E0", sil: "mountains" },
   rooftop: { sky: ["#070910", "#1a1c2e", "#0a0a12"], glow: "#FFC8A0", sil: "city" },
   cherry: { sky: ["#0d0a18", "#2a2036", "#140f1c"], glow: "#FFB8D0", sil: "trees" },
-  cafe: { sky: ["#0a0a12", "#1c2230", "#0e1218"], glow: "#E8B080", sil: "city" }
+  cafe: { sky: ["#0a0a12", "#1c2230", "#0e1218"], glow: "#E8B080", sil: "city" },
+
+  /* K-Pop Demon Hunters */
+  penthouse: { sky: ["#05070f", "#0e1730", "#0a0d18"], glow: "#9FC4E8", sil: "city" },
+  nseoultower: { sky: ["#060a16", "#14203a", "#0a1020"], glow: "#CDE0FF", sil: "mountains" },
+  jamsil: { sky: ["#05060f", "#101a34", "#080a14"], glow: "#CDD8FF", sil: "city" },
+  myeongdong: { sky: ["#0a0712", "#241832", "#0e0a18"], glow: "#FF5FA0", sil: "city" },
+  cheongdam: { sky: ["#050a16", "#102036", "#0a1020"], glow: "#8FC8E8", sil: "city" },
+  ttukseom: { sky: ["#060d18", "#122438", "#0a1420"], glow: "#8FC8E8", sil: "city" },
+  naksan: { sky: ["#060a14", "#141e30", "#0a0e18"], glow: "#CDD8FF", sil: "city" },
+  bukchon: { sky: ["#080a12", "#181a2a", "#0c0d16"], glow: "#FFC890", sil: "trees" },
+  coex: { sky: ["#05070f", "#101a30", "#080b14"], glow: "#6FD8FF", sil: "city" },
+  bathhouse: { sky: ["#0a0c12", "#1a2030", "#0e1218"], glow: "#FFD8B0", sil: "city" },
+  herbal: { sky: ["#0a0806", "#1c1610", "#0c0a08"], glow: "#FFC890", sil: "trees" },
+  awards: { sky: ["#08060c", "#1a1224", "#0a080e"], glow: "#FFC8D8", sil: "arches" },
+  backstage: { sky: ["#0a080e", "#221824", "#100c14"], glow: "#FFE6B0", sil: "arches" },
+  jet: { sky: ["#070c1a", "#16284a", "#0a1424"], glow: "#DCE8FF", sil: "mountains" },
+  honmoon: { sky: ["#0a0812", "#1e1830", "#100c18"], glow: "#FFD27A", sil: "arches" },
+  gwima: { sky: ["#0a0410", "#2a0a24", "#12040e"], glow: "#D8306A", sil: "mountains" },
+  ramyeon: { sky: ["#0a0810", "#1e1828", "#0e0c14"], glow: "#FFD0A0", sil: "city" },
+  metro: { sky: ["#05070e", "#101a2a", "#080c14"], glow: "#6FD8FF", sil: "city" },
+  museum: { sky: ["#080a12", "#182034", "#0a0e18"], glow: "#FFD8B0", sil: "city" },
+  namsan: { sky: ["#05070f", "#131c30", "#0a0e18"], glow: "#FFB0D0", sil: "city" }
 };
 
 /* ------------------------------------------------------------ the slow backdrop */
@@ -264,20 +287,28 @@ function seamless(ctx, buffer, fadeSec) {
   return { buffer: out, seam, rms, peak, seconds: L / sr };
 }
 
+/* The twenty Seoul places borrow the sound of the healing room that matches
+   their mood, so the app keeps its sixty loops instead of a hundred and twenty. */
+function audioFor(spaceId) {
+  const meta = SPACE_META[spaceId];
+  return (meta && meta.audio) || spaceId;
+}
+
 async function loadSpaceBuffers(spaceId) {
   if (audio.buffers.has(spaceId)) return audio.buffers.get(spaceId);
   if (audio.loadingSpace === spaceId && audio.loading) return audio.loading;
   const ctx = ensureCtx();
+  const src = audioFor(spaceId);
   const job = (async () => {
     const result = {};
     for (const stem of STEMS) {
-      const res = await fetch(`audio/${spaceId}-${stem}.${EXT}`, { cache: "force-cache" });
-      if (!res.ok) throw new Error(`audio ${spaceId}-${stem} ${res.status}`);
+      const res = await fetch(`audio/${src}-${stem}.${EXT}`, { cache: "force-cache" });
+      if (!res.ok) throw new Error(`audio ${src}-${stem} ${res.status}`);
       const data = await res.arrayBuffer();
       const decoded = await ctx.decodeAudioData(data);
       const st = seamless(ctx, decoded, stem === "tone" ? 0.09 : FADE);
       result[stem] = st.buffer;
-      audio.seams[`${spaceId}-${stem}`] = {
+      audio.seams[`${src}-${stem}`] = {
         seam: st.seam, rms: st.rms, peak: st.peak, seconds: st.seconds,
         ratio: st.seam / (st.rms || 1e-6)
       };
@@ -399,6 +430,45 @@ const state = {
   profile: loadProfile()
 };
 
+/* the little number over your head */
+let points = loadPoints();
+let playSince = 0;
+let lastNightCheck = 0;
+
+function haloValue() { return points.total; }
+
+function paintHalo() {
+  if (space3d) space3d.setHalo(haloValue());
+  if (net) net.setProfile(state.profile, outfitMask(), haloValue());
+  const chip = $("#profile-chip-score");
+  if (chip) {
+    chip.textContent = points.total > 0 ? String(points.total) : "";
+    chip.hidden = points.total <= 0;
+  }
+  const home = $("#home-score");
+  if (home) {
+    home.textContent = points.total > 0 ? `${points.total} night${points.total === 1 ? "" : "s"} in the light` : "";
+    home.hidden = points.total <= 0;
+  }
+}
+
+function gainNight(why) {
+  const res = recordNight(points);
+  savePoints(points);
+  if (res.gained) {
+    toast(`Night ${res.streak} kept — your halo grows to ${res.total}.`, 5200);
+    paintHalo();
+  }
+  return res;
+}
+
+function gainPurchase() {
+  const res = recordPurchase(points);
+  savePoints(points);
+  paintHalo();
+  return res;
+}
+
 let space3d = null;
 let net = null;
 let traveling = false;
@@ -408,11 +478,11 @@ let timerInterval = null;
 function loadProfile() {
   let p = null;
   try { p = JSON.parse(localStorage.getItem("healu.profile") || "null"); } catch (e) { /* ignore */ }
-  const fallback = { nick: randomNick(), animal: "bunny", gender: "neutral", firstRun: true };
+  const fallback = { nick: randomNick(), animal: "rabbit", gender: "neutral", firstRun: true };
   if (!p || typeof p !== "object") return fallback;
   return {
     nick: String(p.nick || randomNick()).slice(0, 18),
-    animal: ["bunny", "cat", "bear", "puppy", "capybara", "fox"].includes(p.animal) ? p.animal : "bunny",
+    animal: ["rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "sheep", "monkey", "rooster", "dog", "pig"].includes(p.animal) ? p.animal : "rabbit",
     gender: ["girl", "boy", "neutral"].includes(p.gender) ? p.gender : "neutral",
     firstRun: !!p.firstRun
   };
@@ -443,14 +513,23 @@ function setNowLabel(text) { $("#now-label").textContent = text; }
 function buildRail() {
   const rail = $("#space-rail");
   rail.innerHTML = "";
+  let family = null;
   SPACE_ORDER.forEach((id) => {
+    const fam = (SPACE_META[id] && SPACE_META[id].family) || "healing";
+    if (fam !== family) {
+      family = fam;
+      const label = document.createElement("span");
+      label.className = "rail-label";
+      label.textContent = fam === "kpop" ? "K-Pop Demon Hunters" : "Healing Sleep";
+      rail.appendChild(label);
+    }
     const meta = SPACE_META[id];
     const b = document.createElement("button");
     b.className = "space-btn";
     b.dataset.id = id;
     b.type = "button";
     b.setAttribute("aria-label", `Enter ${meta.name}`);
-    const look = LOOK[id];
+    const look = LOOK[id] || LOOK.meditation;
     b.innerHTML = `<span class="swatch" style="--c1:${look.sky[1]};--c2:${look.glow}"></span>
       <span class="label"><span class="short">${meta.short}</span><span class="full">${meta.name}</span></span>`;
     b.addEventListener("click", () => {
@@ -463,7 +542,7 @@ function buildRail() {
 
 function paintSpace() {
   const space = current();
-  $("#space-index").textContent = `Space ${String(SPACE_ORDER.indexOf(state.spaceId) + 1).padStart(2, "0")} / 20`;
+  $("#space-index").textContent = `Space ${String(SPACE_ORDER.indexOf(state.spaceId) + 1).padStart(2, "0")} / ${SPACE_ORDER.length}`;
   $("#space-mood").textContent = space.eyebrow;
   $("#space-title").textContent = space.name;
   $("#space-sub").textContent = space.sub;
@@ -487,34 +566,75 @@ function setSpace(id) {
 
 /* ------------------------------------------------------------ profile / onboarding */
 const ANIMAL_SVG = {
-  bunny: (c, a) => `<svg viewBox="0 0 64 64"><ellipse cx="24" cy="18" rx="6" ry="16" fill="${c}"/><ellipse cx="40" cy="18" rx="6" ry="16" fill="${c}"/>
+  rat: (c, a) => `<svg viewBox="0 0 64 64"><circle cx="18" cy="26" r="11" fill="${c}"/><circle cx="46" cy="26" r="11" fill="${c}"/>
+    <circle cx="18" cy="26" r="6" fill="${a}"/><circle cx="46" cy="26" r="6" fill="${a}"/>
+    <circle cx="32" cy="40" r="17" fill="${c}"/><path d="M32 38 24 54 40 54z" fill="${c}"/>
+    <circle cx="26" cy="38" r="2.4" fill="#2a2233"/><circle cx="38" cy="38" r="2.4" fill="#2a2233"/>
+    <circle cx="32" cy="48" r="2.2" fill="${a}"/><path d="M30 44h-8M30 48h-8M34 44h8M34 48h8" stroke="${a}" stroke-width="1.2"/></svg>`,
+  ox: (c, a) => `<svg viewBox="0 0 64 64"><path d="M14 26C6 22 8 12 14 12c2 6 6 8 10 8z" fill="${a}"/><path d="M50 26c8-4 6-14 0-14-2 6-6 8-10 8z" fill="${a}"/>
+    <circle cx="32" cy="38" r="18" fill="${c}"/><circle cx="25" cy="36" r="2.4" fill="#2a2233"/><circle cx="39" cy="36" r="2.4" fill="#2a2233"/>
+    <ellipse cx="32" cy="46" rx="8" ry="5" fill="${a}"/><circle cx="29" cy="46" r="1.4" fill="#2a2233"/><circle cx="35" cy="46" r="1.4" fill="#2a2233"/></svg>`,
+  tiger: (c, a) => `<svg viewBox="0 0 64 64"><circle cx="18" cy="24" r="8" fill="${c}"/><circle cx="46" cy="24" r="8" fill="${c}"/>
+    <circle cx="32" cy="40" r="18" fill="${c}"/><path d="M20 22l4 8M44 22l-4 8M32 18v8" stroke="#2a1a10" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="25" cy="38" r="2.6" fill="#2a1a10"/><circle cx="39" cy="38" r="2.6" fill="#2a1a10"/>
+    <ellipse cx="32" cy="46" rx="5" ry="4" fill="${a}"/><path d="M32 50v3" stroke="#2a1a10" stroke-width="1.8"/></svg>`,
+  rabbit: (c, a) => `<svg viewBox="0 0 64 64"><ellipse cx="24" cy="18" rx="6" ry="16" fill="${c}"/><ellipse cx="40" cy="18" rx="6" ry="16" fill="${c}"/>
     <ellipse cx="24" cy="18" rx="3" ry="11" fill="${a}"/><ellipse cx="40" cy="18" rx="3" ry="11" fill="${a}"/>
     <circle cx="32" cy="42" r="18" fill="${c}"/><circle cx="25" cy="40" r="2.4" fill="#2a2233"/><circle cx="39" cy="40" r="2.4" fill="#2a2233"/>
     <path d="M29 47q3 3 6 0" stroke="#2a2233" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`,
-  cat: (c, a) => `<svg viewBox="0 0 64 64"><path d="M14 30 12 12l16 8z" fill="${c}"/><path d="M50 30 52 12 36 20z" fill="${c}"/>
-    <circle cx="32" cy="40" r="18" fill="${c}"/><circle cx="25" cy="38" r="2.4" fill="#2a2233"/><circle cx="39" cy="38" r="2.4" fill="#2a2233"/>
-    <path d="M32 44l-2 3h4z" fill="${a}"/><path d="M32 47q-4 3-6 0M32 47q4 3 6 0" stroke="#2a2233" stroke-width="1.4" fill="none"/></svg>`,
-  bear: (c, a) => `<svg viewBox="0 0 64 64"><circle cx="18" cy="24" r="8" fill="${c}"/><circle cx="46" cy="24" r="8" fill="${c}"/>
-    <circle cx="18" cy="24" r="4" fill="${a}"/><circle cx="46" cy="24" r="4" fill="${a}"/>
-    <circle cx="32" cy="40" r="18" fill="${c}"/><circle cx="25" cy="38" r="2.4" fill="#2a2233"/><circle cx="39" cy="38" r="2.4" fill="#2a2233"/>
-    <ellipse cx="32" cy="46" rx="5" ry="4" fill="${a}"/></svg>`,
-  puppy: (c, a) => `<svg viewBox="0 0 64 64"><ellipse cx="14" cy="34" rx="8" ry="14" fill="${a}"/><ellipse cx="50" cy="34" rx="8" ry="14" fill="${a}"/>
+  dragon: (c, a) => `<svg viewBox="0 0 64 64"><path d="M18 24 14 8l14 8z" fill="${a}"/><path d="M46 24 50 8 36 16z" fill="${a}"/>
+    <circle cx="32" cy="38" r="18" fill="${c}"/><path d="M32 20l-4-8 8 0z" fill="${a}"/>
+    <circle cx="25" cy="36" r="2.6" fill="#2a2233"/><circle cx="39" cy="36" r="2.6" fill="#2a2233"/>
+    <path d="M32 44l-3 4h6z" fill="${a}"/><path d="M22 44h-9M42 44h9" stroke="${a}" stroke-width="1.6"/></svg>`,
+  snake: (c, a) => `<svg viewBox="0 0 64 64"><path d="M18 54c14 0 26-6 26-16 0-8-8-12-8-19 0-6 6-9 12-9" stroke="${c}" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <circle cx="48" cy="18" r="8" fill="${c}"/><circle cx="45" cy="16" r="2" fill="#2a2233"/><circle cx="51" cy="16" r="2" fill="#2a2233"/>
+    <path d="M54 22h8M58 22l-2 3M58 22l-2-3" stroke="#d85a6a" stroke-width="1.6"/></svg>`,
+  horse: (c, a) => `<svg viewBox="0 0 64 64"><circle cx="32" cy="40" r="17" fill="${c}"/>
+    <path d="M32 20c-6 0-9 4-9 8h18c0-4-3-8-9-8z" fill="${a}"/><path d="M24 22l-4-10 8 6zM40 22l4-10-8 6z" fill="${c}"/>
+    <circle cx="26" cy="38" r="2.4" fill="#2a2233"/><circle cx="38" cy="38" r="2.4" fill="#2a2233"/>
+    <ellipse cx="32" cy="48" rx="6" ry="4" fill="${a}"/><circle cx="30" cy="48" r="1.2" fill="#2a2233"/><circle cx="34" cy="48" r="1.2" fill="#2a2233"/></svg>`,
+  sheep: (c, a) => `<svg viewBox="0 0 64 64"><circle cx="32" cy="38" r="19" fill="#fdf8f0"/>
+    <circle cx="20" cy="22" r="8" fill="#fdf8f0"/><circle cx="32" cy="18" r="9" fill="#fdf8f0"/><circle cx="44" cy="22" r="8" fill="#fdf8f0"/>
+    <circle cx="26" cy="38" r="2.4" fill="#2a2233"/><circle cx="38" cy="38" r="2.4" fill="#2a2233"/>
+    <ellipse cx="32" cy="46" rx="6" ry="4" fill="${a}"/><path d="M14 28c-6 0-8-4-4-7 1 3 3 4 5 3" stroke="${a}" stroke-width="2" fill="none"/></svg>`,
+  monkey: (c, a) => `<svg viewBox="0 0 64 64"><circle cx="14" cy="34" r="9" fill="${c}"/><circle cx="50" cy="34" r="9" fill="${c}"/>
+    <circle cx="32" cy="38" r="17" fill="${c}"/><ellipse cx="32" cy="40" rx="11" ry="12" fill="${a}"/>
+    <circle cx="27" cy="36" r="2.4" fill="#2a2233"/><circle cx="37" cy="36" r="2.4" fill="#2a2233"/>
+    <path d="M27 46q5 4 10 0" stroke="#2a2233" stroke-width="1.6" fill="none"/></svg>`,
+  rooster: (c, a) => `<svg viewBox="0 0 64 64"><circle cx="32" cy="40" r="17" fill="${c}"/>
+    <path d="M24 22c0-6 4-9 8-9s8 3 8 9z" fill="${a}"/><path d="M28 16c1-4 7-4 8 0" stroke="${a}" stroke-width="2" fill="none"/>
+    <circle cx="25" cy="38" r="2.4" fill="#2a2233"/><circle cx="39" cy="38" r="2.4" fill="#2a2233"/>
+    <path d="M32 44l-4 5h8z" fill="#f0b040"/><path d="M32 50c-2 2-2 4 0 5" stroke="#d8304a" stroke-width="2" fill="none"/></svg>`,
+  dog: (c, a) => `<svg viewBox="0 0 64 64"><ellipse cx="14" cy="34" rx="8" ry="14" fill="${a}"/><ellipse cx="50" cy="34" rx="8" ry="14" fill="${a}"/>
     <circle cx="32" cy="38" r="18" fill="${c}"/><circle cx="25" cy="36" r="2.4" fill="#2a2233"/><circle cx="39" cy="36" r="2.4" fill="#2a2233"/>
-    <ellipse cx="32" cy="45" rx="4" ry="3" fill="#2a2233"/><path d="M32 48v3" stroke="#2a2233" stroke-width="1.6"/></svg>`,
-  capybara: (c, a) => `<svg viewBox="0 0 64 64"><circle cx="18" cy="26" r="5" fill="${c}"/><circle cx="46" cy="26" r="5" fill="${c}"/>
-    <rect x="14" y="22" width="36" height="30" rx="16" fill="${c}"/><circle cx="25" cy="36" r="2.2" fill="#2a2233"/><circle cx="39" cy="36" r="2.2" fill="#2a2233"/>
-    <ellipse cx="32" cy="46" rx="6" ry="4" fill="${a}"/></svg>`,
-  fox: (c, a) => `<svg viewBox="0 0 64 64"><path d="M12 32 10 10l18 10z" fill="${c}"/><path d="M52 32 54 10 36 20z" fill="${c}"/>
-    <path d="M32 18 52 32 44 56H20L12 32z" fill="${c}"/><path d="M32 44 44 56H20z" fill="${a}"/>
-    <circle cx="25" cy="36" r="2.4" fill="#2a2233"/><circle cx="39" cy="36" r="2.4" fill="#2a2233"/><circle cx="32" cy="48" r="2" fill="#2a2233"/></svg>`
+    <ellipse cx="32" cy="45" rx="4" ry="3" fill="#2a2233"/><path d="M32 48v3" stroke="#2a2233" stroke-width="1.6"/>
+    <path d="M22 52q4 4 8 0" stroke="#2a2233" stroke-width="1.4" fill="none"/></svg>`,
+  pig: (c, a) => `<svg viewBox="0 0 64 64"><path d="M14 24 12 12l14 8z" fill="${c}"/><path d="M50 24 52 12 38 20z" fill="${c}"/>
+    <circle cx="32" cy="40" r="17" fill="${c}"/><circle cx="25" cy="36" r="2.2" fill="#2a2233"/><circle cx="39" cy="36" r="2.2" fill="#2a2233"/>
+    <ellipse cx="32" cy="46" rx="7" ry="5" fill="${a}"/><circle cx="29" cy="46" r="1.4" fill="#2a2233"/><circle cx="35" cy="46" r="1.4" fill="#2a2233"/></svg>`
 };
 
-const ANIMAL_NAMES = { bunny: "Bunny", cat: "Cat", bear: "Bear", puppy: "Puppy", capybara: "Capybara", fox: "Fox" };
+const ANIMAL_NAMES = { rat: "Rat", ox: "Ox", tiger: "Tiger", rabbit: "Rabbit", dragon: "Dragon", snake: "Snake",
+  horse: "Horse", sheep: "Sheep", monkey: "Monkey", rooster: "Rooster", dog: "Dog", pig: "Pig" };
 const GENDER_COLORS = {
   girl: ["#F7C6D9", "#E39CB6"], boy: ["#A8C8F0", "#7BA6D6"], neutral: ["#D9C8F0", "#B29CDF"]
 };
 
 let profileDraft = null;
+let preview3d = null;
+
+async function ensurePreview() {
+  if (preview3d) return preview3d;
+  const canvas = $("#preview-canvas");
+  if (!canvas) return null;
+  try {
+    const mod = await import("./avatarPreview.js");
+    preview3d = new mod.CharacterPreview(canvas);
+  } catch (e) {
+    preview3d = null;
+  }
+  return preview3d;
+}
 
 function openProfile(firstRun) {
   profileDraft = { ...state.profile };
@@ -525,6 +645,17 @@ function openProfile(firstRun) {
   $("#profile-skip").hidden = !!firstRun;
   dlg.dataset.first = firstRun ? "1" : "0";
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+  // the turning 3D character at the top of the picker
+  ensurePreview().then((p) => {
+    if (!p) return;
+    p.set(profileDraft, currentFit());
+    p.start();
+    p.resize();
+  });
+}
+
+function refreshPreview() {
+  if (preview3d) preview3d.set(profileDraft || state.profile, currentFit());
 }
 
 function renderProfileChoices() {
@@ -543,6 +674,7 @@ function renderProfileChoices() {
   });
   const preview = $("#profile-preview");
   if (preview) preview.innerHTML = ANIMAL_SVG[profileDraft.animal](c, a);
+  refreshPreview();
 }
 
 function commitProfile() {
@@ -722,7 +854,8 @@ window.addEventListener("healu:purchase", (ev) => {
   if (d.ok && d.sku) {
     const item = ALL_ITEMS.find((i) => i.sku === d.sku);
     if (item) wear(item.id);
-    toast("Bought — it is on your character now.");
+    gainPurchase();
+    toast("Bought — it is on your character now, and your halo grows by one.");
     renderShop();
     applyOutfit();
   } else if (d.sku) {
@@ -762,6 +895,14 @@ function renderChat() {
   }
 }
 
+/* where a gently booped character wakes up: a quiet room, never this one */
+const QUIET_ROOMS = ["meditation", "chapel", "library", "bamboo", "snow", "temple", "hermitage", "meadow"];
+
+function quietRoomOtherThan(here) {
+  const pool = QUIET_ROOMS.filter((id) => SPACE_META[id] && id !== here);
+  return pool[Math.floor(Math.random() * pool.length)] || "meditation";
+}
+
 /* ------------------------------------------------------------ 3D room */
 async function ensureSpace3D() {
   if (space3d) return space3d;
@@ -769,15 +910,24 @@ async function ensureSpace3D() {
   space3d = new mod.Space3D({
     canvas: $("#room3d-canvas"),
     container: $("#room3d"),
-    stickEl: $("#room3d-stick"),
+    beaconsEl: $("#room3d-beacons"),
     profile: { animal: state.profile.animal, gender: state.profile.gender },
     onTravel: (dest) => travelTo(dest),
-    onTalk: (dest) => openGuide(dest),
+    onTalk: (dest) => { if (!dialogOpen()) openGuide(dest); },
+    onShop: (building) => { if (!dialogOpen()) openKeeper(building); },
+    onPushed: (id) => pushAway(id),
+    onNearPeer: (id) => {
+      const btn = $("#room3d-push");
+      if (!btn) return;
+      btn.hidden = !id;
+      btn.dataset.peer = id || "";
+    },
     onMove: (x, z, ry) => { if (net) net.setPose(x, z, ry); },
     onInsideChange: (inside) => { document.body.classList.toggle("inside", inside); }
   });
   space3d.nick = state.profile.nick;
   space3d.outfitMask = outfitMask();
+  space3d.haloScore = haloValue();
   return space3d;
 }
 
@@ -793,6 +943,7 @@ async function enterRoom(id) {
   space3d.setProfile({ animal: state.profile.animal, gender: state.profile.gender });
   space3d.nick = state.profile.nick;
   space3d.setEquip(outfitMask());
+  space3d.setHalo(haloValue());
   space3d.enter(id, state.profile.nick);
   ownerStats.enter(id);
   refreshRoomHud();
@@ -827,7 +978,7 @@ class NetRoomProxy {
     if (this.inner) return this.inner;
     const mod = await import("./net.js");
     this.inner = new mod.RoomNet({
-      onPeer: (p) => space3d && space3d.movePeer(p.id, p.x, p.z, p.ry, p.nick, p.outfit, { animal: p.animal, gender: p.gender }),
+      onPeer: (p) => space3d && space3d.movePeer(p.id, p.x, p.z, p.ry, p.nick, p.outfit, { animal: p.animal, gender: p.gender }, p.halo),
       onLeave: (id) => space3d && space3d.removePeer(id),
       onChat: ({ id, nick, text }) => {
         addChat(nick, text, false);
@@ -840,24 +991,40 @@ class NetRoomProxy {
       },
       onOnline: (n) => setOnline(n),
       onStatus: (s) => setTransport(s),
-      onSelf: (nick) => { $("#room3d-nick").textContent = nick; }
+      onSelf: (nick) => { $("#room3d-nick").textContent = nick; },
+      onPush: ({ room }) => {
+        const dest = SPACE_META[room] ? room : quietRoomOtherThan(state.spaceId);
+        toast(`Moved to a quiet room… ${SPACE_META[dest].name}.`, 5200);
+        if (state.inRoom) travelTo(dest);
+        else { setSpace(dest); }
+      }
     });
-    if (this.pending) { this.inner.join(this.pending.id); this.inner.setProfile(this.pending.profile, this.pending.outfit); this.pending = null; }
+    if (this.pending) { this.inner.join(this.pending.id); this.inner.setProfile(this.pending.profile, this.pending.outfit, haloValue()); this.pending = null; }
     return this.inner;
   }
   join(id, profile, outfit) {
     if (this.inner) {
-      this.inner.setProfile(profile, outfit);
+      this.inner.setProfile(profile, outfit, haloValue());
       this.inner.nick = profile.nick;
       this.inner.join(id);
     } else this.pending = { id, profile, outfit };
     this.ready();
   }
   leave() { if (this.inner) this.inner.leave(); this.pending = null; }
-  setProfile(profile, outfit) { if (this.inner) this.inner.setProfile(profile, outfit); }
+  setProfile(profile, outfit) { if (this.inner) this.inner.setProfile(profile, outfit, haloValue()); }
   setPose(x, z, ry) { if (this.inner) this.inner.setPose(x, z, ry); }
   chat(text) { return this.inner ? this.inner.chat(text) : null; }
+  push(id, room) { return this.inner ? this.inner.push(id, room) : null; }
   get online() { return this.inner ? this.inner.online : 1; }
+}
+
+/* a friendly boop: they bounce out of the room and wake up somewhere quieter */
+function pushAway(peerId) {
+  if (!peerId || !space3d) return;
+  const room = quietRoomOtherThan(state.spaceId);
+  space3d.pushPeer(peerId);
+  if (net) net.push(peerId, room);
+  toast(`Boop! ${SPACE_META[room].name} is a quieter room — off they go.`, 4200);
 }
 
 function setOnline(n) {
@@ -876,7 +1043,7 @@ function refreshRoomHud() {
   $("#room3d-name").textContent = meta.name;
   $("#room3d-hz").textContent = meta.sub;
   $("#room3d-nick").textContent = state.profile.nick;
-  $("#room3d-hint").textContent = "Drag to look · joystick or WASD to walk · step into a cloud, or tap a guide";
+  $("#room3d-hint").textContent = "Tap the ground to walk · drag to look · touch a pillar, a guide or a shopkeeper";
   setOnline(net && net.inner ? net.inner.online : 1);
 }
 
@@ -899,7 +1066,12 @@ async function travelTo(dest) {
 }
 
 /* guide dialog: destination + shop */
+function dialogOpen() {
+  return Array.from(document.querySelectorAll("dialog")).some((d) => d.open);
+}
+
 function openGuide(dest) {
+  if (dialogOpen()) return;
   const dlg = $("#guide-dialog");
   const meta = SPACE_META[dest];
   $("#guide-name").textContent = meta.name;
@@ -913,12 +1085,37 @@ function openGuide(dest) {
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
 }
 
+/* the shopkeeper by every door: the shop and the way out of the room */
+function openKeeper(building) {
+  if (dialogOpen()) return;
+  const dlg = $("#keeper-dialog");
+  const meta = current();
+  const name = (building && building.name) || meta.name;
+  $("#keeper-name").textContent = name;
+  $("#keeper-sub").textContent = `${meta.name} · cozy shop & teleports`;
+  $("#keeper-line").textContent = `The keeper of ${name} keeps blankets, pillows and nightwear, and knows every cloud in ${meta.name}.`;
+  $("#keeper-shop").onclick = () => { dlg.close(); openShop("shop"); };
+  $("#keeper-travel").onclick = () => { dlg.close(); openMap(); };
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+
 /* ------------------------------------------------------------ map */
+let mapFamily = "healing";
+
 function openMap() {
   const dlg = $("#map-dialog");
+  mapFamily = (SPACE_META[state.spaceId] && SPACE_META[state.spaceId].family) || "healing";
+  $$("#map-tabs .tab").forEach((t) => t.classList.toggle("on", t.dataset.family === mapFamily));
+  renderMapGrid();
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+
+function renderMapGrid() {
   const grid = $("#map-grid");
   grid.innerHTML = "";
-  SPACE_ORDER.forEach((id, i) => {
+  const ids = FAMILY[mapFamily] || FAMILY.healing;
+  ids.forEach((id) => {
+    const i = SPACE_ORDER.indexOf(id);
     const meta = SPACE_META[id];
     const look = LOOK[id];
     const b = document.createElement("button");
@@ -936,7 +1133,6 @@ function openMap() {
     });
     grid.appendChild(b);
   });
-  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
 }
 
 /* ------------------------------------------------------------ timer */
@@ -990,6 +1186,7 @@ function tickTimer() {
       setTimeout(() => { stopSources(10); audio.playing = false; setPlayingUI(false); }, 20500);
     }
     setNowLabel("Fading out");
+    gainNight("timer");
     updateTimerUI();
     return;
   }
@@ -1011,6 +1208,8 @@ function updateTimerUI(left) {
 
 /* ------------------------------------------------------------ playing UI */
 function setPlayingUI(on) {
+  if (on && !audio.playing2) playSince = Date.now();
+  if (!on) playSince = 0;
   document.body.classList.toggle("playing", on);
   const btn = $("#play-btn");
   btn.setAttribute("aria-label", (on ? "Pause " : "Play ") + current().name);
@@ -1023,6 +1222,16 @@ function setPlayingUI(on) {
   updateMediaSession();
   if (on) armIdle(); else resetIdle();
 }
+
+/* if the room has been playing undisturbed for a while, tonight counts */
+setInterval(() => {
+  if (!audio.playing || !playSince) return;
+  const mins = (Date.now() - playSince) / 60000;
+  if (mins >= 20 && Date.now() - lastNightCheck > 60000) {
+    lastNightCheck = Date.now();
+    gainNight("continuous");
+  }
+}, 60000);
 
 /* ------------------------------------------------------------ media session */
 function updateMediaSession() {
@@ -1085,6 +1294,12 @@ function bindUI() {
     audio.playing ? pauseAudio() : playSpace(state.spaceId);
   });
   $("#enter-3d").addEventListener("click", () => enterRoom(state.spaceId));
+  $("#shop-jump").addEventListener("click", () => openShop("shop"));
+  $("#room3d-shop").addEventListener("click", () => openShop("shop"));
+  $("#room3d-push").addEventListener("click", () => {
+    const id = $("#room3d-push").dataset.peer;
+    if (id) pushAway(id);
+  });
   $("#map-btn").addEventListener("click", openMap);
   $("#mixer-jump").addEventListener("click", () => $("#layers").scrollIntoView({ behavior: "smooth", block: "start" }));
   $("#timer-jump").addEventListener("click", () => $("#timer").scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -1104,13 +1319,23 @@ function bindUI() {
     profileDraft.gender = el.dataset.gender;
     renderProfileChoices();
   }));
-  $("#profile-dialog").addEventListener("close", () => { previewTags = []; applyOutfit(); });
+  $("#profile-dialog").addEventListener("close", () => {
+    previewTags = [];
+    applyOutfit();
+    if (preview3d) preview3d.stop();
+  });
 
   $("#shop-close").addEventListener("click", () => $("#shop-dialog").close());
   $$("#shop-tabs .tab").forEach((t) => t.addEventListener("click", () => setShopTab(t.dataset.tab)));
   $("#play-close").addEventListener("click", () => $("#play-dialog").close());
   $("#map-close").addEventListener("click", () => $("#map-dialog").close());
+  $$("#map-tabs .tab").forEach((t) => t.addEventListener("click", () => {
+    mapFamily = t.dataset.family;
+    $$("#map-tabs .tab").forEach((x) => x.classList.toggle("on", x === t));
+    renderMapGrid();
+  }));
   $("#guide-close").addEventListener("click", () => $("#guide-dialog").close());
+  $("#keeper-close").addEventListener("click", () => $("#keeper-dialog").close());
 
   // room hud
   $("#room3d-exit").addEventListener("click", leaveRoom);
@@ -1232,6 +1457,7 @@ function boot() {
   bindUI();
   paintSpace();
   paintProfileChip();
+  paintHalo();
   setPlayingUI(false);
   updateTimerUI();
   document.body.classList.add("ready");
@@ -1287,6 +1513,9 @@ function boot() {
     get mix() { return { ...audio.mix }; },
     get room() { return space3d ? space3d.debug() : null; },
     get scene3d() { return space3d; },
+    get preview() { return preview3d ? preview3d.info() : null; },
+    get points() { return { ...points }; },
+    get halo() { return haloValue(); },
     get online() { return net && net.inner ? net.inner.online : 1; },
     get seams() { return { ...audio.seams }; },
     get profile() { return { ...state.profile }; },
@@ -1315,6 +1544,25 @@ function boot() {
       online: () => (net && net.inner ? net.inner.online : 1),
       peers: () => (space3d ? space3d.debug().peers : []),
       guide: (dest) => openGuide(dest),
+      keeper: (i = 0) => {
+        if (!space3d) return null;
+        const k = space3d.keepers[i];
+        if (!k) return null;
+        openKeeper(k.building);
+        return k.building.name;
+      },
+      openShop: (tab) => openShop(tab || "shop"),
+      halo: (n) => { points.total = Math.max(0, Math.round(Number(n) || 0)); savePoints(points); paintHalo(); return haloValue(); },
+      level: (n) => { points.total = Math.max(0, Math.round(Number(n) || 0)); savePoints(points); paintHalo(); return haloValue(); },
+      push: (id) => { pushAway(id); return quietRoomOtherThan(state.spaceId); },
+      fakePeer: (id, x, z) => {
+        if (!space3d) return null;
+        space3d.movePeer(id, x, z, 0, "Boop Target", 0, { animal: "tiger", gender: "boy" }, 4);
+        return id;
+      },
+      night: () => gainNight("test"),
+      purchase: () => gainPurchase(),
+      resetPoints: () => { resetPoints(points); paintHalo(); return haloValue(); },
       owner: (open) => { if (open !== false) openOwner(true); },
       nearPortal: (i = 0) => {
         if (!space3d) return null;

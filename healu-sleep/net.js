@@ -213,6 +213,7 @@ export class RoomNet {
     this.transport = "solo";
     this.profile = { animal: "bunny", gender: "neutral" };
     this.outfit = 0;
+    this.halo = 0;
   }
 
   get topic() { return TOPIC_ROOT + (this.spaceId || "meditation"); }
@@ -307,13 +308,14 @@ export class RoomNet {
     this.lastHello = now;
     this.broadcast({
       t: "h", n: this.nick, x: +this.pose.x.toFixed(2), z: +this.pose.z.toFixed(2), r: +this.pose.ry.toFixed(2),
-      an: this.profile.animal, ge: this.profile.gender, o: this.outfit
+      an: this.profile.animal, ge: this.profile.gender, o: this.outfit, hs: this.halo
     });
   }
 
-  setProfile(profile, outfit) {
+  setProfile(profile, outfit, halo) {
     if (profile) this.profile = { animal: profile.animal || "bunny", gender: profile.gender || "neutral" };
     if (typeof outfit === "number") this.outfit = outfit;
+    if (typeof halo === "number") this.halo = halo;
     this.hello(true);
     for (const p of this.peers.values()) this.h.onPeer && this.h.onPeer(p);
   }
@@ -334,7 +336,7 @@ export class RoomNet {
     if (moved && now - this.lastPoseSent > gap) {
       this.lastPoseSent = now;
       this.lastPose = { ...this.pose };
-      this.broadcast({ t: "p", x: +this.pose.x.toFixed(2), z: +this.pose.z.toFixed(2), r: +this.pose.ry.toFixed(2), an: this.profile.animal, ge: this.profile.gender, o: this.outfit });
+      this.broadcast({ t: "p", x: +this.pose.x.toFixed(2), z: +this.pose.z.toFixed(2), r: +this.pose.ry.toFixed(2), an: this.profile.animal, ge: this.profile.gender, o: this.outfit, hs: this.halo });
     }
     this.h.onOnline && this.h.onOnline(this.online);
   }
@@ -348,6 +350,12 @@ export class RoomNet {
       }
     }
     this.h.onOnline && this.h.onOnline(this.online);
+  }
+
+  push(targetId, roomId) {
+    if (!targetId) return null;
+    this.broadcast({ t: "push", to: targetId, room: roomId });
+    return roomId;
   }
 
   chat(text) {
@@ -371,6 +379,11 @@ export class RoomNet {
     if (obj.t === "b") {
       if (this.peers.delete(obj.id)) this.h.onLeave && this.h.onLeave(obj.id);
       this.h.onOnline && this.h.onOnline(this.online);
+      return;
+    }
+    if (obj.t === "push") {
+      if (obj.to && obj.to !== this.id) return;
+      this.h.onPush && this.h.onPush({ from: obj.id, room: obj.room });
       return;
     }
     if (obj.t === "c") {
@@ -411,6 +424,7 @@ export class RoomNet {
     if (typeof obj.an === "string") p.animal = obj.an;
     if (typeof obj.ge === "string") p.gender = obj.ge;
     if (typeof obj.o === "number") p.outfit = obj.o;
+    if (typeof obj.hs === "number") p.halo = obj.hs;
     if (fresh) {
       this.h.onOnline && this.h.onOnline(this.online);
       this.h.onJoin && this.h.onJoin(p);

@@ -37,6 +37,7 @@
       <button class="avatar-chip" id="profile-btn" aria-haspopup="dialog" aria-label="Your character">
         <span class="chip-art" id="profile-chip-art"></span>
         <span class="chip-name" id="profile-chip-name">You</span>
+        <span class="chip-score" id="profile-chip-score" hidden></span>
       </button>
       <button class="ghost-btn" id="install-btn" hidden>Install</button>
       <button class="ghost-btn" id="about-btn" aria-haspopup="dialog">About</button>
@@ -48,8 +49,11 @@
       <div class="stage-copy">
         <p class="eyebrow"><span id="space-index">Space 01 / 20</span><span class="dot">·</span><span id="space-mood">Stillness</span></p>
         <h1 class="space-title" id="space-title">Meditation Room</h1>
+        <p class="slogan">Play gently with your character, drift off to soothing sleep frequencies &amp; music, and heal.</p>
         <p class="space-sub" id="space-sub">432 Hz · Breathing light</p>
         <p class="space-line" id="space-line">A low, warm hum and a slow pulse of amber light.</p>
+        <p class="space-goal">Turn the sound on and drift off. Wide awake? Walk the quiet rooms until the walking itself wears the night down.</p>
+        <p class="halo-line" id="home-score" hidden></p>
 
         <div class="stage-actions">
           <button class="play-orb" id="play-btn" aria-label="Play Meditation Room">
@@ -66,6 +70,10 @@
           <button class="chip primary" id="enter-3d">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 12.2 20 8M12 12.2 4 8M12 12.2v8.3" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".7"/></svg>
             Enter 3D space
+          </button>
+          <button class="chip gold" id="shop-jump">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1.2 11.2a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8L4 8z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.6 8V6.4a3.4 3.4 0 0 1 6.8 0V8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+            Cozy shop
           </button>
           <button class="chip" id="map-btn">All 20 places</button>
           <button class="chip" id="mixer-jump">Mix layers</button>
@@ -138,7 +146,7 @@
           <a href="https://www.youtube.com/@healyousleep" target="_blank" rel="noopener">YouTube</a>
           <span id="space-name-mini">Meditation Room</span>
           <button class="owner-dot" id="owner-dot" hidden aria-label="Owner dashboard">Owner</button>
-          <span>v1.1.0</span>
+          <span>v1.2.0</span>
         </div>
       </footer>
     </div>
@@ -158,6 +166,8 @@
       <span class="pill soft" id="room3d-link">alone</span>
     </div>
     <div class="room3d-tools">
+      <button class="glass-btn shop" id="room3d-shop" aria-label="Open the Cozy Sleep Shop">Shop</button>
+      <button class="glass-btn push" id="room3d-push" hidden aria-label="Boop the character nearby">Push</button>
       <button class="glass-btn" id="room3d-play" aria-label="Play or pause">♪</button>
       <button class="glass-btn" id="room3d-sound" aria-label="Sound levels">Levels</button>
       <button class="glass-btn" id="room3d-profile" aria-label="Your character"><span id="room3d-nick">You</span></button>
@@ -165,10 +175,10 @@
     </div>
   </div>
 
-  <p class="room3d-hint" id="room3d-hint">Drag to look · joystick or WASD to walk · step into a cloud, or tap a guide</p>
+  <p class="room3d-hint" id="room3d-hint">Tap the ground to walk · drag to look · touch a pillar, a guide or a shopkeeper</p>
   <p class="room3d-sub" id="room3d-hz">432 Hz · Breathing amber light</p>
 
-  <div class="room3d-stick" id="room3d-stick" aria-hidden="true"><div class="stick-knob"></div></div>
+  <div class="room3d-beacons" id="room3d-beacons" aria-label="Teleport pillars around you"></div>
 
   <section class="chat collapsed" id="chat" aria-label="Room chat">
     <header>
@@ -200,7 +210,9 @@
   <div class="modal-inner">
     <p class="modal-kicker">Your little traveller</p>
     <h2 id="profile-title">Choose who walks with you</h2>
-    <p class="modal-lead">A name, a feeling, and a small animal to be. You can change all of it later.</p>
+    <p class="slogan modal-slogan">Play gently with your character, drift off to soothing sleep frequencies &amp; music, and heal.</p>
+    <p class="modal-lead">A name, a feeling, and a small animal to be — turning in 3D above, so you can see the face before you choose it.</p>
+    <p class="modal-lead soft">Turn on the sound and drift off. Still wide awake? Wander gently through the quiet rooms until boredom softly lulls you to sleep.</p>
 
     <label class="field">
       <span>Nickname</span>
@@ -211,6 +223,11 @@
       <button class="seg" data-gender="girl" type="button">Girl</button>
       <button class="seg" data-gender="boy" type="button">Boy</button>
       <button class="seg" data-gender="neutral" type="button">Neutral</button>
+    </div>
+
+    <div class="preview-stage">
+      <canvas id="preview-canvas" aria-label="Your character in 3D"></canvas>
+      <span class="preview-tag" id="preview-tag">Your 3D self</span>
     </div>
 
     <div class="animal-grid" id="profile-animals"></div>
@@ -243,7 +260,7 @@
       <p class="shop-note" id="shop-note"></p>
     </div>
     <div id="shop-pane-travel" hidden>
-      <p class="modal-lead">Twenty places, four cloud pillars in each. Step into a cloud to travel, or pick any place from the map.</p>
+      <p class="modal-lead">Forty places, four cloud pillars in each. Step into a fire-and-cloud pillar to travel, or pick any place from the map.</p>
       <button class="btn primary wide" id="shop-map" type="button">Open the place map</button>
     </div>
   </div>
@@ -278,6 +295,21 @@
   </div>
 </dialog>
 
+<!-- ------------------------------------------------------------ the shopkeeper -->
+<dialog class="modal small" id="keeper-dialog" aria-labelledby="keeper-title">
+  <div class="modal-inner">
+    <p class="modal-kicker">The keeper of the door</p>
+    <h2 id="keeper-title"><span id="keeper-name">Candle Hall</span></h2>
+    <p class="guide-sub" id="keeper-sub">Cozy shop · teleports</p>
+    <p class="modal-lead" id="keeper-line">Blankets, pillows and a warm word by the fire.</p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="keeper-shop" type="button">Cozy shop</button>
+      <button class="btn primary" id="keeper-travel" type="button">Where to?</button>
+      <button class="btn quiet" id="keeper-close" type="button">Stay</button>
+    </div>
+  </div>
+</dialog>
+
 <!-- ------------------------------------------------------------ map -->
 <dialog class="modal map" id="map-dialog" aria-labelledby="map-title">
   <div class="modal-inner">
@@ -288,6 +320,10 @@
       </div>
       <button class="icon-close" id="map-close" aria-label="Close">×</button>
     </header>
+    <div class="tabs map-tabs" id="map-tabs" role="tablist">
+      <button class="tab on" data-family="healing" type="button">Healing Sleep · 20</button>
+      <button class="tab" data-family="kpop" type="button">K-Pop Demon Hunters · 20</button>
+    </div>
     <div class="map-grid" id="map-grid"></div>
   </div>
 </dialog>
@@ -368,13 +404,16 @@
 <dialog class="about modal small" id="about-dialog" aria-labelledby="about-title">
   <div class="modal-inner">
     <h2 id="about-title">Healu Sleep</h2>
-    <p class="modal-lead">Twenty places, each with its own tone, soft piano and ambient air. Pick one, mix the layers, set a timer, and walk around if you like.</p>
+    <p class="slogan modal-slogan">Play gently with your character, drift off to soothing sleep frequencies &amp; music, and heal.</p>
+    <p class="modal-lead">Forty quiet places — twenty rooms of rest, and twenty Seoul nights — each with its own tone, soft piano and ambient air. Pick one, mix the layers, set a timer, and walk around if you like.</p>
+    <p class="modal-lead">The idea is simple: turn the sound on and drift off. If sleep will not come, walk gently from room to room until boredom softly lulls you under. It is a ritual that grew out of years of restless nights — a small thing that finally let the evenings end — and every night you keep it, a little number gathers above your character like a halo.</p>
     <dl class="about-facts">
       <div><dt>Audio</dt><dd>Seamless loops, played on your device. Nothing is streamed, and nothing is recorded.</dd></div>
-      <div><dt>Rooms</dt><dd>Step into a cloud pillar to travel. Other people in the same room appear as their own little animals.</dd></div>
+      <div><dt>Rooms</dt><dd>Step into a fire-and-cloud pillar to travel. Other people in the same room appear as their own little animals.</dd></div>
+      <div><dt>Ritual</dt><dd>Play the room all night and a small number gathers above your character — one for each night you stayed with it.</dd></div>
       <div><dt>Data</dt><dd>No account, no ads, no tracking. Your character, mix and room name stay on this device.</dd></div>
     </dl>
-    <p class="about-fine">Healu Sleep is a wellbeing app for rest and relaxation. It is not a medical device and does not diagnose or treat any condition. Please do not use it while driving or operating machinery.</p>
+    <p class="about-fine">Healu Sleep is a wellbeing app for rest and relaxation, made from the makers' own long nights. It is not a medical device and does not diagnose or treat any condition; if sleep trouble continues, please speak with a doctor. Please do not use it while driving or operating machinery.</p>
     <div class="modal-actions">
       <a class="link-btn" href="privacy.html">Privacy policy</a>
       <button class="chip" id="about-close">Close</button>

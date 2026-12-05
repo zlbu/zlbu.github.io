@@ -749,3 +749,122 @@ body.dim #scene { filter: brightness(0.5); }
 .owner-empty { opacity: 0.6; }
 .owner-actions { align-items: center; }
 .owner-actions .owner-note { margin: 0 auto 0 0; }
+
+/* ------------------------------------------------------------ the pillar beacons */
+.room3d-beacons {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  top: calc(66px + env(safe-area-inset-top));
+  z-index: 51;
+  display: flex; gap: 6px; max-width: 94vw;
+  overflow-x: auto; padding: 2px;
+  scrollbar-width: none;
+}
+.room3d-beacons::-webkit-scrollbar { display: none; }
+.beacon {
+  display: inline-flex; align-items: center; gap: 5px;
+  font: inherit; font-size: 10.5px; letter-spacing: 0.03em;
+  color: #ffeedd; white-space: nowrap;
+  padding: 5px 9px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(16, 12, 24, 0.5);
+  backdrop-filter: blur(12px) saturate(1.2);
+  cursor: pointer;
+  transition: opacity 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.beacon .b-arrow { display: inline-block; font-size: 9px; color: #ffd9b0; transition: transform 0.12s linear; }
+.beacon .b-name { font-size: 10px; }
+.beacon.near { border-color: rgba(255, 214, 170, 0.65); box-shadow: 0 0 16px rgba(255, 190, 130, 0.35); }
+.beacon.onscreen { border-color: rgba(255, 255, 255, 0.1); }
+
+/* ------------------------------------------------------------ the 3D character preview */
+.preview-stage {
+  position: relative;
+  height: clamp(180px, 30vh, 240px);
+  margin: 2px 0 18px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-soft);
+  background:
+    radial-gradient(120% 100% at 50% 0%, rgba(255, 211, 182, 0.18), transparent 62%),
+    radial-gradient(90% 90% at 50% 100%, rgba(201, 184, 240, 0.2), transparent 72%),
+    rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+}
+.preview-stage canvas { width: 100%; height: 100%; display: block; }
+.preview-tag {
+  position: absolute; left: 12px; bottom: 10px;
+  font-size: 9.5px; letter-spacing: 0.22em; text-transform: uppercase;
+  color: rgba(255, 211, 182, 0.65);
+  pointer-events: none;
+}
+body.inside .room3d-hint { color: rgba(185, 232, 218, 0.7); }
+
+/* ------------------------------------------------------------ the halo number and the shop shortcut */
+.chip-score {
+  min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px; display: inline-grid; place-items: center;
+  font-size: 10px; font-weight: 700; color: #2a1c10;
+  background: linear-gradient(160deg, #ffe7ad, #f3bf68);
+  box-shadow: 0 0 10px rgba(255, 208, 130, 0.55);
+}
+.halo-line {
+  margin: 2px 0 0; font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: rgba(255, 214, 150, 0.85);
+}
+.chip.gold {
+  border-color: rgba(255, 208, 140, 0.55);
+  background: linear-gradient(135deg, rgba(255, 226, 178, 0.22), rgba(247, 198, 217, 0.16));
+  color: #ffe9c8;
+  box-shadow: 0 8px 26px rgba(255, 187, 120, 0.18);
+}
+.chip.gold svg { width: 15px; height: 15px; }
+.glass-btn.shop {
+  border-color: rgba(255, 208, 140, 0.7);
+  background: linear-gradient(135deg, rgba(255, 226, 178, 0.28), rgba(247, 198, 217, 0.18));
+  color: #fff2d8; font-weight: 600;
+  box-shadow: 0 0 18px rgba(255, 190, 120, 0.35);
+}
+
+/* ------------------------------------------------------------ forty places */
+.rail-label {
+  flex: 0 0 auto; align-self: center;
+  font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase;
+  color: rgba(255, 211, 182, 0.55);
+  padding: 0 10px 0 4px; white-space: nowrap;
+  writing-mode: vertical-rl; text-orientation: mixed; height: 74px;
+  display: grid; place-items: center;
+}
+.map-tabs { margin: 4px 0 14px; }
+
+.space-goal {
+  margin: 10px 0 0; max-width: 40ch;
+  font-size: 12.5px; line-height: 1.6;
+  color: rgba(245, 238, 251, 0.55);
+}
+
+/* ------------------------------------------------------------ the one line that says what this is */
+.slogan {
+  margin: 10px 0 0; max-width: 34ch;
+  font-size: clamp(13px, 3.4vw, 15px); line-height: 1.55; font-weight: 500;
+  color: #ffe9c8;
+  text-shadow: 0 2px 18px rgba(255, 187, 120, 0.28);
+}
+.slogan.modal-slogan {
+  margin: 6px 0 14px; max-width: 44ch;
+  font-size: 13px; color: rgba(255, 233, 200, 0.92);
+}
+
+#room3d-push {
+  position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%);
+  z-index: 60; padding: 10px 26px; font-size: 13px; border-radius: 999px;
+  max-width: none;
+}
+.glass-btn.push {
+  border-color: rgba(201, 184, 240, 0.75);
+  background: linear-gradient(135deg, rgba(201, 184, 240, 0.35), rgba(255, 211, 182, 0.25));
+  color: #f3e8ff; font-weight: 600;
+  animation: pushPulse 1.6s ease-in-out infinite;
+}
+@keyframes pushPulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(201, 184, 240, 0); }
+  50% { box-shadow: 0 0 18px rgba(201, 184, 240, 0.55); }
+}

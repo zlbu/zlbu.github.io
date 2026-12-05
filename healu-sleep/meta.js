@@ -1,11 +1,25 @@
 /* Space names and mood — no three.js here, so the home screen stays light. */
 
-export const SPACE_ORDER = [
+export const HEALING_ORDER = [
   "meditation", "desert", "cathedral", "temple", "chapel",
   "ancient", "church", "forest", "playground", "meadow",
   "school", "library", "lake", "bamboo", "snow",
   "observatory", "cliff", "rooftop", "cherry", "cafe"
 ];
+
+/* The twenty places of the K-Pop Demon Hunters night: Seoul after dark, the
+   stage, the shrine, the crimson hall. Each one borrows the sound of the
+   healing room that matches its mood, so the app keeps its sixty loops. */
+export const KPOP_ORDER = [
+  "penthouse", "nseoultower", "jamsil", "myeongdong", "cheongdam",
+  "ttukseom", "naksan", "bukchon", "coex", "bathhouse",
+  "herbal", "awards", "backstage", "jet", "honmoon",
+  "gwima", "ramyeon", "metro", "museum", "namsan"
+];
+
+export const SPACE_ORDER = HEALING_ORDER.concat(KPOP_ORDER);
+
+export const FAMILY = { healing: HEALING_ORDER, kpop: KPOP_ORDER };
 
 export const SPACE_META = {
   meditation: { name: "Meditation Room", short: "Meditation", eyebrow: "Stillness", hz: "432 Hz", sub: "432 Hz · Breathing amber light", line: "A low, warm hum and a slow pulse of amber light. Stay a while, until your shoulders drop." },
@@ -27,5 +41,27 @@ export const SPACE_META = {
   cliff: { name: "Seaside Cliff", short: "Cliff", eyebrow: "Horizon", hz: "330 Hz", sub: "330 Hz · Waves far below", line: "Grass bending at the edge, the sea a long way down, and a light that keeps turning." },
   rooftop: { name: "Rooftop Garden", short: "Rooftop", eyebrow: "Above", hz: "247 Hz", sub: "247 Hz · City hum & planters", line: "Six floors up: planters, a pergola, string lights, and the city humming below." },
   cherry: { name: "Cherry Blossom Park", short: "Cherry", eyebrow: "Bloom", hz: "392 Hz", sub: "392 Hz · Petals & wind chimes", line: "Petals letting go one at a time, a bench under the oldest tree, chimes somewhere." },
-  cafe: { name: "Rainy Cafe", short: "Cafe", eyebrow: "Warmth", hz: "233 Hz", sub: "233 Hz · Rain on the window", line: "Rain on the glass, a low murmur, cups meeting saucers. Nobody is in a hurry." }
+  cafe: { name: "Rainy Cafe", short: "Cafe", eyebrow: "Warmth", hz: "233 Hz", sub: "233 Hz · Rain on the window", line: "Rain on the glass, a low murmur, cups meeting saucers. Nobody is in a hurry." },
+
+  /* ---- K-Pop Demon Hunters ---- */
+  penthouse: { name: "HUNTR/X Sky Penthouse", short: "Penthouse", eyebrow: "Skyline", hz: "432 Hz", sub: "432 Hz · The city far below", audio: "observatory", family: "kpop", line: "Glass on three sides, low sofas, and Seoul breathing a long way under the floor." },
+  nseoultower: { name: "N Seoul Tower Beacon", short: "N Tower", eyebrow: "Beacon", hz: "396 Hz", sub: "396 Hz · A light over the ridge", audio: "cliff", family: "kpop", line: "The old tower turning its beam over Namsan, and a wooden pavilion out of the wind." },
+  jamsil: { name: "Jamsil Concert Stadium", short: "Stadium", eyebrow: "Stage", hz: "528 Hz", sub: "528 Hz · Empty seats, one light", audio: "playground", family: "kpop", line: "The stands are empty now. One follow-spot still sweeps the stage, patient as a lighthouse." },
+  myeongdong: { name: "Myeongdong Soda Pop Plaza", short: "Myeongdong", eyebrow: "Neon", hz: "528 Hz", sub: "528 Hz · Neon on wet tile", audio: "cherry", family: "kpop", line: "A round tiled plaza, soda signs still fizzing, a theatre marquee ticking over." },
+  cheongdam: { name: "Cheongdam Bridge Train", short: "Bridge", eyebrow: "Crossing", hz: "262 Hz", sub: "262 Hz · Rails over the river", audio: "lake", family: "kpop", line: "A last train sliding over the Han, carriage lights on, the river going its own way beneath." },
+  ttukseom: { name: "Ttukseom Riverside Park", short: "Riverside", eyebrow: "Drift", hz: "294 Hz", sub: "294 Hz · Water against the bank", audio: "lake", family: "kpop", line: "A pavilion at the water's edge, reeds knocking together, the far bank lit in small dots." },
+  naksan: { name: "Naksan Fortress Wall", short: "Naksan", eyebrow: "Old wall", hz: "285 Hz", sub: "285 Hz · Stone, pine, wind", audio: "ancient", family: "kpop", line: "The city wall runs down the hill under pines, one lamp at the lookout, no one else walking." },
+  bukchon: { name: "Bukchon Hanok Moonlight", short: "Bukchon", eyebrow: "Hanok", hz: "294 Hz", sub: "294 Hz · Paper lanterns & eaves", audio: "bamboo", family: "kpop", line: "A hanok courtyard under the moon: paper doors, a low table, the roof tiles keeping the night." },
+  coex: { name: "COEX K-Pop Square", short: "COEX", eyebrow: "Wave", hz: "417 Hz", sub: "417 Hz · A wave of light", audio: "rooftop", family: "kpop", line: "The long curved screen breathes a slow blue wave over an empty square." },
+  bathhouse: { name: "Seoul Midnight Bathhouse", short: "Bathhouse", eyebrow: "Steam", hz: "174 Hz", sub: "174 Hz · Hot water & steam", audio: "snow", family: "kpop", line: "Tiled pools, a wooden bench, steam standing in the air like something asleep." },
+  herbal: { name: "Healer Han's Herbal Clinic", short: "Herbal", eyebrow: "Herbs", hz: "196 Hz", sub: "196 Hz · Dried herbs & paper", audio: "library", family: "kpop", line: "A hundred little drawers, a scale, a kettle kept just under a boil." },
+  awards: { name: "Idol Awards Grand Hall", short: "Awards", eyebrow: "Applause", hz: "396 Hz", sub: "396 Hz · One held note", audio: "cathedral", family: "kpop", line: "The great hall after the show: red carpet, empty seats, the last light on the podium." },
+  backstage: { name: "Backstage Star Lounge", short: "Backstage", eyebrow: "Mirrors", hz: "233 Hz", sub: "233 Hz · Bulbs around a mirror", audio: "cafe", family: "kpop", line: "A dressing room with the bulbs still warm, a rail of costumes, and total quiet." },
+  jet: { name: "Sky Jet Cabin", short: "Jet", eyebrow: "Above clouds", hz: "220 Hz", sub: "220 Hz · Engines far away", audio: "observatory", family: "kpop", line: "A private cabin above a floor of cloud, one reading lamp, nothing due for hours." },
+  honmoon: { name: "Golden Honmoon Shrine", short: "Honmoon", eyebrow: "Light gate", hz: "432 Hz", sub: "432 Hz · A gate of gold light", audio: "chapel", family: "kpop", line: "A shrine of gold lines and standing light, where the veil is thin and quiet." },
+  gwima: { name: "Gwi-Ma Crimson Hall", short: "Gwi-Ma", eyebrow: "Deep crimson", hz: "147 Hz", sub: "147 Hz · Crimson crystal", audio: "desert", family: "kpop", line: "A hall of red crystal and slow purple smoke, beautiful and a little dangerous." },
+  ramyeon: { name: "Midnight Ramyeon Shop", short: "Ramyeon", eyebrow: "Late snack", hz: "233 Hz", sub: "233 Hz · A pot coming to the boil", audio: "cafe", family: "kpop", line: "A street tent with six stools, one pot on, and steam that smells like the end of a night." },
+  metro: { name: "Seoul Metro Station", short: "Metro", eyebrow: "Neon platform", hz: "963 Hz", sub: "963 Hz · A train long gone", audio: "school", family: "kpop", line: "Tiled pillars, a neon strip, the announcement you can almost hear." },
+  museum: { name: "Museum Stone Stairs", short: "Museum", eyebrow: "Stone", hz: "285 Hz", sub: "285 Hz · Stone & city light", audio: "ancient", family: "kpop", line: "The long stone stairs under the museum, the city laid out at the top." },
+  namsan: { name: "Namsan Finale Arena", short: "Namsan", eyebrow: "Finale", hz: "392 Hz", sub: "392 Hz · An open-air last song", audio: "forest", family: "kpop", line: "A round open-air stage on the hill, seats in a ring, the whole city as the backdrop." }
 };

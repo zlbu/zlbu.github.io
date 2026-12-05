@@ -1,6 +1,7 @@
 /* Healu Sleep — home screen, seamless audio engine, rooms, chat and shop. */
 
 import { SPACE_ORDER, SPACE_META } from "./meta.js";
+import { ownerStats, initOwner, openOwner } from "./admin.js";
 import { CATEGORIES, ALL_ITEMS, ITEM_BY_ID, ownedSkus, markOwned, ownsItem, loadEquip, saveEquip, startPurchase, hasBillingBridge, PLAY_URL } from "./shop.js";
 
 const $ = (sel) => document.querySelector(sel);
@@ -622,6 +623,7 @@ function wear(id) {
 
 /* ------------------------------------------------------------ shop */
 function openShop(tab = "shop") {
+  ownerStats.shopOpen();
   const dlg = $("#shop-dialog");
   renderShop();
   setShopTab(tab);
@@ -671,6 +673,7 @@ function renderShop() {
           </div>
         </div>`;
       card.querySelector("[data-act=try]").addEventListener("click", () => {
+        ownerStats.tryOn();
         const i = previewTags.indexOf(item.id);
         if (i >= 0) previewTags.splice(i, 1);
         else {
@@ -698,6 +701,7 @@ function renderShop() {
 
 function buyItem(item) {
   if (!item) return;
+  ownerStats.buyClick();
   const route = startPurchase(item.sku);
   if (route === "native") { toast("Finishing your purchase with Google Play…"); return; }
   if (route === "error") { toast("Google Play could not start the purchase."); return; }
@@ -790,6 +794,7 @@ async function enterRoom(id) {
   space3d.nick = state.profile.nick;
   space3d.setEquip(outfitMask());
   space3d.enter(id, state.profile.nick);
+  ownerStats.enter(id);
   refreshRoomHud();
   joinRoom(id);
   if (!audio.playing) playSpace(id);
@@ -1236,6 +1241,24 @@ function boot() {
     requestAnimationFrame(frame);
   })(performance.now());
 
+  initOwner({
+    space3d: { debug: () => (space3d ? space3d.debug() : null), get fps() { return space3d ? space3d.fps : 0; } },
+    net: {
+      online: () => (net && net.inner ? net.inner.online : 1),
+      status: () => (net && net.inner ? net.inner.status() : { transport: "solo", broker: "—", peers: 0 })
+    },
+    audio: {
+      state: () => ({
+        ctx: audio.ctx ? audio.ctx.state : null,
+        rate: audio.ctx ? audio.ctx.sampleRate : null,
+        playing: audio.playing,
+        space: audio.space
+      })
+    },
+    info: { owned: () => ownedSkus(), spaces: () => SPACE_ORDER }
+  });
+  ownerStats.visit();
+
   if (!state.hasProfile) {
     setTimeout(() => openProfile(true), 420);
   } else if (net === null) {
@@ -1292,6 +1315,30 @@ function boot() {
       online: () => (net && net.inner ? net.inner.online : 1),
       peers: () => (space3d ? space3d.debug().peers : []),
       guide: (dest) => openGuide(dest),
+      owner: (open) => { if (open !== false) openOwner(true); },
+      nearPortal: (i = 0) => {
+        if (!space3d) return null;
+        const p = space3d.portals[i];
+        if (!p) return null;
+        space3d.teleportLock = 0;
+        space3d.self.group.position.set(p.group.position.x + 1.0, 0, p.group.position.z + 1.0);
+        return p.destId;
+      },
+      portalList: () => (space3d ? space3d.portals.map((p) => p.destId) : []),
+      guideList: () => (space3d ? space3d.guides.map((g) => ({ dest: g.destId, label: g.label.material.map.image.width })) : []),
+      transport: () => (net && net.inner ? net.inner.status() : null),
+      face: (ry) => { if (space3d && space3d.self) space3d.self.group.rotation.y = Number(ry) || 0; },
+      turnTo: (id) => {
+        if (!space3d || !space3d.self) return null;
+        const d = space3d.peerData.get(id);
+        if (!d) return null;
+        const me = space3d.self.group.position;
+        space3d.vel.set(0, 0, 0);
+        space3d.self.speed = 0;
+        space3d.self.group.rotation.y = Math.atan2(d.x - me.x, d.z - me.z);
+        return space3d.self.group.rotation.y;
+      },
+      stats: () => ownerStats.snapshot(),
       shop: () => openShop("shop"),
       buy: (sku) => buyItem(ALL_ITEMS.find((i) => i.sku === sku)),
       own: (sku) => { const list = markOwned(sku); const item = ALL_ITEMS.find((i) => i.sku === sku); if (item) wear(item.id); renderShop(); applyOutfit(); return list; },

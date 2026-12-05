@@ -8,6 +8,7 @@ const SHELL = [
   "meta.js",
   "net.js",
   "shop.js",
+  "admin.js",
   "avatar.js",
   "props.js",
   "spaces.js",

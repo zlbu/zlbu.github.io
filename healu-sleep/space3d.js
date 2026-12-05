@@ -262,6 +262,9 @@ export class Space3D {
     this._ray = new THREE.Raycaster();
     this.inside = false;
     this.selfBubble = null;
+    this.fps = 0;
+    this._fpsAcc = 0;
+    this._fpsN = 0;
     this.teleportLock = 0;
   }
 
@@ -627,15 +630,15 @@ export class Space3D {
     const me2 = this.avatars.get("self");
     if (me2 && this.selfBubble && this.selfBubble.until > this.time && chosen.length) {
       if (!me2.bubble || me2.bubbleText !== this.selfBubble.text) {
-        if (me2.bubble) me.self.remove(me2.bubble);
+        if (me2.bubble) this.self.group.remove(me2.bubble);
         me2.bubble = this.makeBubble(this.selfBubble.text);
         me2.bubble.position.set(0, 2.95, 0);
-        me.group.add(me2.bubble);
+        this.self.group.add(me2.bubble);
         me2.bubbleText = this.selfBubble.text;
       }
       me2.bubble.material.opacity = clamp((this.selfBubble.until - this.time) / 1.4, 0, 1);
     } else if (me2 && me2.bubble) {
-      me.group.remove(me2.bubble);
+      this.self.group.remove(me2.bubble);
       me2.bubble = null;
     }
   }
@@ -805,6 +808,8 @@ export class Space3D {
     if (!this.scene) return;
     const dt = Math.min(0.05, this.clock.getDelta());
     this.time += dt;
+    this._fpsAcc += dt; this._fpsN += 1;
+    if (this._fpsN >= 10) { this.fps = this._fpsN / this._fpsAcc; this._fpsAcc = 0; this._fpsN = 0; }
     const t = this.time;
     const now = performance.now() / 1000;
 

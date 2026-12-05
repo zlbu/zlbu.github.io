@@ -38,7 +38,7 @@ window.probe = (url, topic, clientId) => new Promise((resolve) => {
       } else if(kind===0x90){ out.events.push('SUBACK '+Array.from(body).join(','));
         let n=0;
         const send=()=>{n++;try{ws.send(frame(0x30,[utf8(topic),enc.encode(JSON.stringify({n,who:clientId}))]));}catch(e){}};
-        send(); setInterval(send, 2000);
+        setTimeout(send, 3000); setInterval(send, 2500);
       } else if(kind===0x30){
         const tl=(body[0]<<8)|body[1]; const t=new TextDecoder().decode(body.subarray(2,2+tl));
         const payload=new TextDecoder().decode(body.subarray(2+tl));

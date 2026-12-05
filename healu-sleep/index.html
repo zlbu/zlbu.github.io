@@ -137,6 +137,7 @@
           <a href="privacy.html">Privacy</a>
           <a href="https://www.youtube.com/@healyousleep" target="_blank" rel="noopener">YouTube</a>
           <span id="space-name-mini">Meditation Room</span>
+          <button class="owner-dot" id="owner-dot" hidden aria-label="Owner dashboard">Owner</button>
           <span>v1.1.0</span>
         </div>
       </footer>
@@ -292,6 +293,78 @@
 </dialog>
 
 <!-- ------------------------------------------------------------ about -->
+
+<!-- ------------------------------------------------------------ owner dashboard (hidden) -->
+<dialog class="modal owner" id="owner-dialog" aria-labelledby="owner-title">
+  <div class="modal-inner">
+    <header class="shop-head">
+      <div>
+        <p class="modal-kicker">Healu Sleep · owner</p>
+        <h2 id="owner-title">Owner dashboard</h2>
+      </div>
+      <button class="icon-close" id="owner-close" aria-label="Close">×</button>
+    </header>
+
+    <section class="owner-sec">
+      <h3>Visitors &amp; activity</h3>
+      <div class="stat-grid">
+        <div><span>Today</span><b id="owner-today">—</b></div>
+        <div><span>All time</span><b id="owner-total">—</b></div>
+        <div><span>In this room</span><b id="owner-online">—</b></div>
+        <div><span>3D walks</span><b id="owner-enters">—</b></div>
+      </div>
+      <ul class="owner-bars" id="owner-days"></ul>
+      <p class="owner-note">Public counter, free and keyless. Your own visits and walks are not counted.</p>
+    </section>
+
+    <section class="owner-sec">
+      <h3>Shop &amp; revenue</h3>
+      <div class="stat-grid">
+        <div><span>Shop opened</span><b id="owner-shop-opens">0</b></div>
+        <div><span>Try-ons</span><b id="owner-tryons">0</b></div>
+        <div><span>Buy taps</span><b id="owner-buys">0</b></div>
+        <div><span>Items owned</span><b id="owner-owned">0</b></div>
+      </div>
+      <p class="owner-line" id="owner-billing">—</p>
+      <ul class="owner-prices">
+        <li><span>Outfits × 6</span><b>$2.99</b></li>
+        <li><span>Headwear × 4</span><b>$1.49</b></li>
+        <li><span>Chunky Cloud Knit Blanket</span><b>$2.49</b></li>
+        <li><span>Moonlight Cloud Pillow</span><b>$1.99</b></li>
+      </ul>
+      <p class="owner-note">Full wardrobe, 12 items, $1.49–$2.99 each. Play keeps 15% (or 30% under $1M a year).</p>
+    </section>
+
+    <section class="owner-sec">
+      <h3>App health</h3>
+      <div class="stat-grid">
+        <div><span>FPS</span><b id="owner-fps">—</b></div>
+        <div><span>Triangles</span><b id="owner-triangles">—</b></div>
+        <div><span>Draw calls</span><b id="owner-drawcalls">—</b></div>
+        <div><span>People drawn</span><b id="owner-visible">—</b></div>
+      </div>
+      <p class="owner-line">Room: <b id="owner-room">—</b></p>
+      <p class="owner-line">Audio: <b id="owner-audio-state">—</b></p>
+      <p class="owner-line">Relay: <b id="owner-transport">—</b> · peers <b id="owner-peers">0</b></p>
+      <p class="owner-line">Service worker cache: <b id="owner-sw">—</b></p>
+      <button class="btn ghost" id="owner-audio" type="button">Check all 60 audio files</button>
+      <p class="owner-note" id="owner-audio-report"></p>
+    </section>
+
+    <section class="owner-sec">
+      <h3>Most walked rooms</h3>
+      <ul class="owner-list" id="owner-rooms"></ul>
+      <p class="owner-line">Admin visits on this device: <b id="owner-admin-visits">0</b></p>
+    </section>
+
+    <div class="modal-actions owner-actions">
+      <span class="owner-note" id="owner-now">—</span>
+      <button class="btn ghost" id="owner-refresh" type="button">Refresh</button>
+      <button class="btn quiet" id="owner-lock" type="button">Lock owner mode</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="about modal small" id="about-dialog" aria-labelledby="about-title">
   <div class="modal-inner">
     <h2 id="about-title">Healu Sleep</h2>

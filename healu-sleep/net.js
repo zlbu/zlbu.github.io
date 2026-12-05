@@ -6,7 +6,6 @@
 /* Public brokers, tried in order. The first one listens on 443, which works on
    networks that only let HTTPS out; the rest are the usual public test brokers. */
 const BROKERS = [
-  "wss://public:public@public.cloud.shiftr.io",
   "wss://broker.emqx.io:8084/mqtt",
   "wss://broker.hivemq.com:8884/mqtt",
   "wss://test.mosquitto.org:8081/mqtt"
@@ -218,6 +217,16 @@ export class RoomNet {
 
   get topic() { return TOPIC_ROOT + (this.spaceId || "meditation"); }
 
+  status() {
+    return {
+      transport: this.transport,
+      broker: (this.mqtt && this.mqtt.url) || "—",
+      ready: this.ready,
+      peers: this.peers.size,
+      topic: this.topic
+    };
+  }
+
   setNickname(name) {
     this.nick = cleanNick(name);
     try { localStorage.setItem("healu.nick", this.nick); } catch (e) { /* ignore */ }
@@ -375,7 +384,12 @@ export class RoomNet {
       return;
     }
     if (obj.t === "h" || obj.t === "p") {
+      const known = this.peers.has(obj.id);
       const peer = this.upsert(obj);
+      if (!known && obj.t === "h") {
+        const now = performance.now();
+        if (now - (this.lastReply || 0) > 700) { this.lastReply = now; this.hello(true); }
+      }
       this.h.onPeer && this.h.onPeer(peer);
       if (obj.t === "h") this.h.onHello && this.h.onHello(peer);
     }

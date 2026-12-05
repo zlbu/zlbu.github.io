@@ -463,7 +463,7 @@ function buildRail() {
 
 function paintSpace() {
   const space = current();
-  $("#space-index").textContent = `Space ${String(SPACE_ORDER.indexOf(space) + 1).padStart(2, "0")} / 20`;
+  $("#space-index").textContent = `Space ${String(SPACE_ORDER.indexOf(state.spaceId) + 1).padStart(2, "0")} / 20`;
   $("#space-mood").textContent = space.eyebrow;
   $("#space-title").textContent = space.name;
   $("#space-sub").textContent = space.sub;
@@ -1142,9 +1142,9 @@ function bindUI() {
     const out = $("#val-" + stem);
     const roomInput = $("#room-mix-" + stem);
     const sync = (v) => {
-      const val = Number(v);
+      const val = Math.round(Number(v));
       audio.mix[stem] = val / 100;
-      out.textContent = val + "%";
+      out.textContent = Math.round(val) + "%";
       input.value = String(val);
       input.style.setProperty("--fill", val + "%");
       if (roomInput) { roomInput.value = String(val); roomInput.style.setProperty("--fill", val + "%"); }

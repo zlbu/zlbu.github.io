@@ -218,7 +218,7 @@ export class Avatar {
     }
     this.feet = [];
     for (const sx of [-1, 1]) {
-      const f = mesh(GEO.sphHi, this.creamMat, sx * 0.145, 0.085, 0.045, 0.125, 0.088, 0.155);
+      const f = mesh(GEO.sphHi, skin, sx * 0.135, 0.205, 0.075, 0.12, 0.085, 0.17);
       this.group.add(f);
       this.feet.push(f);
     }
@@ -953,9 +953,9 @@ export class Avatar {
 
     this.group.position.y = moving ? Math.abs(Math.sin(this.walkPhase)) * 0.06 : Math.sin(t * 1.3) * 0.012;
 
-    this.feet[0].position.z = 0.045 + sw * 0.13;
-    this.feet[1].position.z = 0.045 - sw * 0.13;
-    this.feet[0].position.y = 0.085 + Math.max(0, sw) * 0.05;
+    this.feet[0].position.z = 0.075 + sw * 0.13;
+    this.feet[1].position.z = 0.075 - sw * 0.13;
+    this.feet[0].position.y = 0.205 + Math.max(0, sw) * 0.05;
     this.feet[1].position.y = 0.085 + Math.max(0, -sw) * 0.05;
 
     this.arms[0].rotation.x = -sw * 0.55;

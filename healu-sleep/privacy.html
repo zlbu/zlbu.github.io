@@ -44,34 +44,49 @@
   <p>Healu Sleep is a sleep and relaxation app. It is built to be quiet in every sense: no account, no sign-up, no advertising, and no tracking of what you do inside it.</p>
 
   <div class="note">
-    <p style="margin:0"><strong>The short version:</strong> Healu Sleep does not collect, transmit, or sell your personal information. Everything you choose — the space, the volume of each layer, the sleep timer — stays on your device.</p>
+    <p style="margin:0"><strong>The short version:</strong> Healu Sleep keeps your character, your mix and your place on your device. Nothing is sent to us, and there is no account, no advertising and no tracking. The one exception is the live rooms: if you step into one, your nickname, your character, where you stand and anything you type go through a public relay so the other people in that room can see you.</p>
   </div>
 
   <h2>What the app stores on your device</h2>
   <ul>
-    <li>The last space you opened.</li>
-    <li>Your volume levels for the three sound layers.</li>
+    <li>The last place you opened, and your volume levels for the three sound layers.</li>
+    <li>Your character: nickname, animal, colour, and the shop items you own and wear.</li>
     <li>A local copy of the app's pages, images, and audio, so it can run without a connection.</li>
+    <li>Simple counters of your own visits and walks, used only by the owner dashboard on this device.</li>
   </ul>
-  <p>This information is kept in your device's local storage for the app and is removed when you clear the app's data or uninstall it. It is never sent to us or to anyone else.</p>
+  <p>This information is kept in your device's local storage and is removed when you clear the app's data or uninstall it.</p>
+
+  <h2>When you step into a live room</h2>
+  <p>Each of the twenty places is also a small shared room. When you are inside one, the app sends the following through a public message relay (an MQTT broker over an encrypted WebSocket) so that everyone in the same room can see and hear you:</p>
+  <ul>
+    <li>Your nickname, your animal and its colours, and the items it is wearing.</li>
+    <li>Your position and facing in the room, a few times a second while you walk.</li>
+    <li>Any message you type in the room chat.</li>
+  </ul>
+  <p>Room topics are public: anyone who knows a room's topic can subscribe to it, whether or not they have the app. Messages are delivered in the moment and are <strong>not stored by us</strong>; the relay operators keep their own technical logs, as any messaging service does. Please treat the room chat as a public place and do not type anything personal or private.</p>
+  <p>The app also shares one number with the other people in your room: how many people are there (shown as "Online: N"). Up to ten nearest characters are drawn on screen; everyone is counted.</p>
 
   <h2>What we do not collect</h2>
   <ul>
-    <li>No name, email address, phone number, or account details.</li>
-    <li>No location data.</li>
-    <li>No contacts, photos, microphone, or camera access.</li>
-    <li>No analytics, advertising identifiers, or usage tracking.</li>
+    <li>No name, email address, phone number, or account details — a nickname you choose is not an account.</li>
+    <li>No location data, and no contacts, photos, microphone, or camera access.</li>
+    <li>No analytics, advertising identifiers, or profiles of your behaviour.</li>
+    <li>No record of the rooms you visited or the messages you typed.</li>
   </ul>
+  <p>The app counts visits with a small public counter: one anonymous increment per visit and per walk, with no identifier attached. That number is all the owner dashboard sees.</p>
 
   <h2>Permissions</h2>
   <p>On Android, Healu Sleep asks for two permissions:</p>
   <ul>
-    <li><strong>Internet access</strong> — used only to open the Healu Sleep page and the YouTube channel link you tap yourself. The app's sounds are included in the app and play without a connection.</li>
+    <li><strong>Internet access</strong> — used for the live rooms and their chat, for the visit counter, and for links you tap yourself. The app's sounds are included in the app and play without a connection.</li>
     <li><strong>Notifications</strong> — used only to show playback controls on your lock screen and in the notification shade while sound is playing. You can decline this permission and still use the app.</li>
   </ul>
 
   <h2>Background playback</h2>
   <p>When you press play, the app keeps the sound running with the screen off and shows simple play, pause, and stop controls. No audio is recorded, and no microphone is used at any time.</p>
+
+  <h2>Purchases</h2>
+  <p>The optional wardrobe items are sold as Google Play in-app purchases. Google Play handles the payment and the receipt; the app only learns which item was bought, and keeps that on your device. We never see your card or your address.</p>
 
   <h2>Links to other services</h2>
   <p>The app links to the Healu Sleep YouTube channel. If you open that link, YouTube's own terms and privacy policy apply to what happens there. Healu Sleep does not receive information about your activity on YouTube.</p>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#070B14" />
+<title>Healu Sleep — Five quiet places for a long night</title>
+<meta name="description" content="Five immersive sleep spaces — each with its own tone, soft piano and ambient air. Mix the layers, set a timer, and let the night go quiet." />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icons/favicon.png" sizes="64x64" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Healu Sleep" />
+<meta property="og:title" content="Healu Sleep" />
+<meta property="og:description" content="Five quiet places for a long night." />
+<meta property="og:image" content="icons/icon-512.png" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="veil" aria-hidden="true"></div>
+
+<div class="app">
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Healu Sleep home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <defs>
+          <linearGradient id="bm" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#F6D6A8"/><stop offset="1" stop-color="#C99A62"/>
+          </linearGradient>
+        </defs>
+        <path d="M22.6 21.9A11 11 0 0 1 12.9 5.2a11.3 11.3 0 1 0 12.6 14.9 11 11 0 0 1-2.9 1.8z" fill="url(#bm)"/>
+        <circle cx="24.6" cy="8.4" r="1.15" fill="#F6D6A8" opacity=".9"/>
+      </svg>
+      <span class="brand-text">Healu Sleep</span>
+    </a>
+    <div class="topbar-right">
+      <button class="ghost-btn" id="install-btn" hidden>Install</button>
+      <button class="ghost-btn" id="about-btn" aria-haspopup="dialog">About</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="stage" id="stage">
+      <div class="stage-copy">
+        <p class="eyebrow"><span id="space-index">Space 01</span><span class="dot">·</span><span id="space-mood">Tonight</span></p>
+        <h1 class="space-title" id="space-title">Meditation Room</h1>
+        <p class="space-sub" id="space-sub">432 Hz · Breathing light</p>
+        <p class="space-line" id="space-line">A low, warm hum and a slow pulse of amber light. Stay a while, until your shoulders drop.</p>
+
+        <div class="stage-actions">
+          <button class="play-orb" id="play-btn" aria-label="Play Meditation Room">
+            <svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2c0-.8.9-1.3 1.6-.9l9 6.8c.6.4.6 1.4 0 1.8l-9 6.8c-.7.4-1.6-.1-1.6-.9V5.2z" fill="currentColor"/></svg>
+            <svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.6" height="14" rx="1.6" fill="currentColor"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.6" fill="currentColor"/></svg>
+          </button>
+          <div class="now-block">
+            <p class="now-label" id="now-label">Ready when you are</p>
+            <p class="now-timer" id="now-timer"></p>
+          </div>
+        </div>
+
+        <div class="quick-chips">
+          <button class="chip" id="mixer-jump">Mix layers</button>
+          <button class="chip" id="timer-jump">Sleep timer</button>
+        </div>
+      </div>
+
+      <nav class="space-rail" id="space-rail" aria-label="Choose a sleep space"></nav>
+
+    </section>
+
+    <div class="sheet">
+      <section class="card" id="layers">
+        <div class="card-head">
+          <h2>Sound layers</h2>
+          <p>Each space is three quiet parts. Bring up what you like, let the rest fall away.</p>
+        </div>
+        <div class="layer-list">
+          <div class="layer">
+            <div class="layer-top">
+              <span class="layer-name">Frequency</span>
+              <span class="layer-val" id="val-tone">55%</span>
+            </div>
+            <p class="layer-desc">The room's steady tone</p>
+            <input type="range" id="mix-tone" min="0" max="100" value="55" step="1" aria-label="Frequency layer volume" />
+          </div>
+          <div class="layer">
+            <div class="layer-top">
+              <span class="layer-name">Soft Piano</span>
+              <span class="layer-val" id="val-piano">60%</span>
+            </div>
+            <p class="layer-desc">Sparse, slow notes</p>
+            <input type="range" id="mix-piano" min="0" max="100" value="60" step="1" aria-label="Soft piano layer volume" />
+          </div>
+          <div class="layer">
+            <div class="layer-top">
+              <span class="layer-name">Space Ambience</span>
+              <span class="layer-val" id="val-ambience">70%</span>
+            </div>
+            <p class="layer-desc">Air, water, and distance</p>
+            <input type="range" id="mix-ambience" min="0" max="100" value="70" step="1" aria-label="Space ambience layer volume" />
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="timer">
+        <div class="card-head">
+          <h2>Sleep timer</h2>
+          <p>The sound fades out gently, so you are not awake for the ending.</p>
+        </div>
+        <div class="timer-chips" id="timer-chips" role="group" aria-label="Sleep timer">
+          <button class="chip" data-min="15">15 min</button>
+          <button class="chip" data-min="30">30 min</button>
+          <button class="chip" data-min="60">1 hour</button>
+          <button class="chip" data-min="180">3 hours</button>
+          <button class="chip" data-min="0">All night</button>
+        </div>
+      </section>
+
+      <section class="card youtube">
+        <div class="yt-copy">
+          <p class="yt-kicker">More from Healu</p>
+          <h2>Long nights, on YouTube</h2>
+          <p>Ten-hour sleep mixes and slow ambient sessions, if you would rather leave a screen playing.</p>
+          <a class="link-btn" href="https://www.youtube.com/@healyousleep" target="_blank" rel="noopener">
+            Open @healyousleep
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 6.5 19 12l-5.5 5.5M18.2 12H5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+        <div class="yt-art" aria-hidden="true">
+          <div class="yt-disc"></div>
+          <div class="yt-glow"></div>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <div class="foot-brand">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M22.6 21.9A11 11 0 0 1 12.9 5.2a11.3 11.3 0 1 0 12.6 14.9 11 11 0 0 1-2.9 1.8z" fill="#E8C08A"/></svg>
+          <span>Healu Sleep</span>
+        </div>
+        <p class="foot-note">Made for quiet rooms. Headphones turn the room around you.</p>
+        <div class="foot-links">
+          <a href="privacy.html">Privacy</a>
+          <a href="https://www.youtube.com/@healyousleep" target="_blank" rel="noopener">YouTube</a>
+          <span>v1.0.0</span>
+        </div>
+      </footer>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog class="about" id="about-dialog" aria-labelledby="about-title">
+  <div class="about-inner">
+    <h2 id="about-title">Healu Sleep</h2>
+    <p class="about-lead">Five spaces, each with its own tone, soft piano and ambient air. Pick one, mix the layers, and set a timer.</p>
+    <dl class="about-facts">
+      <div><dt>Audio</dt><dd>Seamless loops, played on your device. Nothing is streamed, and nothing is recorded.</dd></div>
+      <div><dt>Background</dt><dd>Keep playing with the screen off. Controls stay on your lock screen.</dd></div>
+      <div><dt>Data</dt><dd>No account, no ads, no tracking. Your mix is saved on this device only.</dd></div>
+    </dl>
+    <p class="about-fine">Healu Sleep is a wellbeing app for rest and relaxation. It is not a medical device and does not diagnose or treat any condition. Please do not use it while driving or operating machinery.</p>
+    <div class="about-actions">
+      <a class="link-btn" href="privacy.html">Privacy policy</a>
+      <button class="chip" id="about-close">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="app.js" defer></script>
+</body>
+</html>

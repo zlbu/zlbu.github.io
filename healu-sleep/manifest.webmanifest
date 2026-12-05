@@ -1,0 +1,44 @@
+{
+  "name": "Healu Sleep — Five quiet places",
+  "short_name": "Healu Sleep",
+  "description": "Five immersive sleep spaces, each with its own tone, soft piano and ambient air. Mix the layers, set a timer, and let the night go quiet.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen"
+  ],
+  "orientation": "portrait-primary",
+  "background_color": "#070B14",
+  "theme_color": "#070B14",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": [
+    "health",
+    "lifestyle",
+    "music"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "prefer_related_applications": false
+}

@@ -4,7 +4,6 @@
 
 import * as THREE from "./vendor/three.module.min.js";
 import { buildSpace, SPACE_ORDER, SPACE_META, ARENA } from "./spaces.js";
-import { FAMILY } from "./meta.js";
 import { GEO, lam, glow, mesh, glowTexture, cloudTexture, sprite, textSprite, rand, clamp } from "./props.js";
 import { Avatar, maskToEquip, AVATAR_GEOMETRIES } from "./avatar.js";
 import { Guard, NPC_GEOMETRIES } from "./npc.js";
@@ -62,7 +61,34 @@ function flameTexture() {
   return _flameTex;
 }
 
-/* ------------------------------------------------------------ the pillar */
+/* ------------------------------------------------------------ the pillar
+   Nineteen of these stand in every room, one for each other place, so each one
+   is built as light as it can be: shared geometry, one additive light column,
+   one ground ring, one glow, two flame sprites and the name. No point light and
+   no particles of its own — the plaza's lamps light the way instead. */
+
+const PORTAL_SLOTS = [[38.0, 0.0], [29.1, 24.4], [6.6, 37.4], [-19.0, 32.9], [-35.7, 13.0], [-35.7, -13.0], [-19.0, -32.9], [6.6, -37.4], [29.1, -24.4], [44.1, 34.5], [15.4, 53.8], [-19.2, 52.6], [-46.4, 31.3], [-56.0, -2.0], [-44.1, -34.5], [-15.4, -53.8], [19.2, -52.6], [46.4, -31.3], [56.0, 2.0]];
+
+const _PGEO = {};
+export const PORTAL_GEOMETRIES = [];
+function portalGeo() {
+  if (_PGEO.col) return _PGEO;
+  _PGEO.col = new THREE.CylinderGeometry(1.15, 1.85, 26, 18, 1, true);
+  _PGEO.ring = new THREE.TorusGeometry(2.15, 0.075, 6, 40);
+  _PGEO.ring2 = new THREE.TorusGeometry(1.55, 0.035, 6, 32);
+  PORTAL_GEOMETRIES.push(_PGEO.col, _PGEO.ring, _PGEO.ring2);
+  return _PGEO;
+}
+const _labelTex = new Map();
+function labelTexture(destId) {
+  if (_labelTex.has(destId)) return _labelTex.get(destId);
+  const meta = SPACE_META[destId];
+  const sp = textSprite(meta.name, { size: 46, height: 1.15, color: "#FFF6E8" });
+  const tex = sp.material.map;
+  tex.userData = { shared: true };
+  _labelTex.set(destId, tex);
+  return tex;
+}
 
 class Portal {
   constructor(destId, position, onTravel) {
@@ -71,220 +97,67 @@ class Portal {
     this.group = new THREE.Group();
     this.group.position.copy(position);
     const [c1, c2] = PORTAL_COLORS[destId] || [0xffc27a, 0xffe6c4];
-    this.c1 = c1;
-    this.c2 = c2;
+    this.c1 = c1; this.c2 = c2;
+    const geo = portalGeo();
 
-    // the ring on the ground
-    this.ringA = mesh(new THREE.TorusGeometry(1.95, 0.06, 6, 44), glow(c1, 0.9));
+    this.ringA = new THREE.Mesh(geo.ring, glow(c1, 0.85));
     this.ringA.rotation.x = -Math.PI / 2;
-    this.ringA.position.y = 0.07;
+    this.ringA.position.y = 0.09;
     this.group.add(this.ringA);
-    this.ringB = mesh(new THREE.TorusGeometry(1.45, 0.03, 6, 36), glow(c2, 0.65));
+    this.ringB = new THREE.Mesh(geo.ring2, glow(c2, 0.55));
     this.ringB.rotation.x = -Math.PI / 2;
-    this.ringB.position.y = 0.16;
+    this.ringB.position.y = 0.18;
     this.group.add(this.ringB);
-    const halo = sprite(glowTexture(), c1, 0.3, 9);
-    halo.rotation.x = -Math.PI / 2;
-    halo.position.y = 0.03;
-    this.group.add(halo);
 
-    // ---- the cloud: a bright core with puffs climbing it ----
-    this.column = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.05, 1.55, 17, 22, 1, true),
-      new THREE.MeshBasicMaterial({
-        map: columnTexture(), color: c2, transparent: true, opacity: 0.3,
-        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
-      })
-    );
-    this.column.position.y = 8.0;
+    this.column = new THREE.Mesh(geo.col, new THREE.MeshBasicMaterial({
+      map: columnTexture(), color: c2, transparent: true, opacity: 0.26,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    }));
+    this.column.position.y = 13.0;
     this.group.add(this.column);
 
-    this.core = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.34, 0.6, 15.5, 16, 1, true),
-      new THREE.MeshBasicMaterial({
-        map: columnTexture(), color: 0xfff4dc, transparent: true, opacity: 0.55,
-        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
-      })
-    );
-    this.core.position.y = 7.9;
-    this.group.add(this.core);
+    this.halo = sprite(glowTexture(), c1, 0.3, 9.0);
+    this.halo.position.y = 1.2;
+    this.group.add(this.halo);
 
-    // a crown of cloud at the top, so the pillar reads from across the room
-    this.crown = [];
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      const c = sprite(cloudTexture(), c2, 0.34, rand(2.4, 3.6), false);
-      c.position.set(Math.cos(a) * 0.9, 15.4 + rand(-0.5, 0.9), Math.sin(a) * 0.9);
-      this.group.add(c);
-      this.crown.push(c);
-    }
-
-    this.clouds = [];
-    for (let i = 0; i < 24; i++) {
-      const p = sprite(cloudTexture(), c2, 0.26, rand(1.6, 2.9), false);
-      const a = (i / 16) * Math.PI * 2;
-      p.position.set(Math.cos(a) * rand(0.4, 1.25), rand(0.5, 14.6), Math.sin(a) * rand(0.4, 1.25));
-      p.userData = { a, r: rand(0.4, 1.25), y0: p.position.y, spin: rand(0.15, 0.4), rise: rand(0.4, 0.95) };
-      this.group.add(p);
-      this.clouds.push(p);
-    }
-
-    // ---- the fire: warm tongues climbing out of the same pillar ----
     this.flames = [];
-    for (let i = 0; i < 30; i++) {
-      const warm = i % 3 === 0 ? 0xffe2a0 : i % 3 === 1 ? 0xffa04a : 0xff6a24;
-      const f = sprite(glowTexture(), warm, 0.62, rand(0.8, 1.5));
-      const a = Math.random() * Math.PI * 2, r = Math.random() * 0.65;
-      f.position.set(Math.cos(a) * r, rand(0.3, 7.6), Math.sin(a) * r);
-      f.userData = { a, r, y0: f.position.y, rise: rand(1.4, 3.0), ph: Math.random() * 6.28, size: f.scale.x };
-      f.material.blending = THREE.AdditiveBlending;
+    for (let i = 0; i < 2; i++) {
+      const f = sprite(flameTexture(), i ? 0xff9a4a : 0xffd9a0, 0.55, 4.6);
+      f.position.set(i ? 0.45 : -0.45, 2.2, 0);
       this.group.add(f);
       this.flames.push(f);
     }
-    const fireCore = sprite(glowTexture(), 0xff8a3a, 0.85, 5.2);
-    fireCore.position.y = 0.6;
-    this.group.add(fireCore);
-    this.fireCore = fireCore;
-    this.fireLight = new THREE.PointLight(0xffa457, 9, 16, 2);
-    this.fireLight.position.set(0, 1.8, 0);
-    this.group.add(this.fireLight);
 
-    // embers rising out of the fire
-    const n = 70;
-    const pos = new Float32Array(n * 3);
-    this.emberSeed = new Float32Array(n);
-    this.emberSpeed = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 1.2;
-      pos[i * 3] = Math.cos(a) * r;
-      pos[i * 3 + 1] = Math.random() * 15;
-      pos[i * 3 + 2] = Math.sin(a) * r;
-      this.emberSeed[i] = Math.random() * 6.283;
-      this.emberSpeed[i] = rand(0.4, 1.3);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    this.embers = new THREE.Points(geo, new THREE.PointsMaterial({
-      color: 0xffc27a, size: 0.14, map: glowTexture(), transparent: true, opacity: 0.95,
-      depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+    // the destination's name, high above the light
+    const tex = labelTexture(destId);
+    const img = tex.image;
+    const h = 1.45;
+    this.label = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, transparent: true, depthWrite: false, fog: false
     }));
-    this.group.add(this.embers);
-
-    // ---- the lightning ----
-    this.boltMat = new THREE.LineBasicMaterial({
-      color: 0xdcefff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
-      depthWrite: false, fog: false
-    });
-    this.bolts = [];
-    for (let i = 0; i < 3; i++) {
-      const line = new THREE.Line(new THREE.BufferGeometry(), this.boltMat.clone());
-      line.frustumCulled = false;
-      this.group.add(line);
-      this.bolts.push(line);
-    }
-    this.flashLight = new THREE.PointLight(0xcfe6ff, 0, 40, 2);
-    this.flashLight.position.set(0, 8.5, 0);
-    this.group.add(this.flashLight);
-    this.nextStrike = rand(1.5, 5);
-    this.strikeAt = -99;
-
-    // ---- the destination name, up the pillar ----
-    const meta = SPACE_META[destId];
-    this.label = textSprite(meta.name, { size: 46, height: 0.62, color: "#FFF6E8", depth: true });
-    this.label.position.set(0, 13.0, 0);
+    this.label.scale.set(h * (img.width / img.height), h, 1);
+    this.label.position.y = 19.4;
+    this.label.renderOrder = 25;
     this.group.add(this.label);
-    this.sub = textSprite(meta.hz + " · step into the fire", { size: 28, height: 0.3, color: "#F5E3C8", weight: 400, depth: true });
-    this.sub.position.set(0, 12.2, 0);
-    this.group.add(this.sub);
 
-    for (const h of [this.column, this.ringA, this.ringB, this.label, this.sub, ...this.flames]) h.userData.portal = this;
+    for (const h2 of [this.column, this.ringA, this.ringB, this.halo, this.label, ...this.flames]) {
+      h2.userData.portal = this;
+    }
+    this.phase = Math.random() * 6.28;
   }
 
   get position() { return this.group.position; }
 
-  strike(t) {
-    this.strikeAt = t;
-    for (const line of this.bolts) {
-      const pts = [];
-      const a0 = Math.random() * Math.PI * 2;
-      const height = rand(11, 15);
-      let a = a0, y = rand(0.6, 2.4), r = rand(1.4, 2.0);
-      pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
-      while (y < height) {
-        a += rand(-0.55, 0.55);
-        r = clamp(r + rand(-0.5, 0.5), 1.0, 2.6);
-        y += rand(0.8, 1.9);
-        pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
-      }
-      line.geometry.dispose();
-      line.geometry = new THREE.BufferGeometry().setFromPoints(pts);
-      line.material.opacity = 0.95;
-      line.material.color.setHex(Math.random() > 0.5 ? 0xdcefff : 0xb9d8ff);
+  /* one pulse for the whole ring of pillars, run from the room */
+  update(t) {
+    const k = 0.5 + 0.5 * Math.sin(t * 0.9 + this.phase);
+    this.column.material.opacity = 0.18 + 0.12 * k;
+    this.ringA.material.opacity = 0.55 + 0.3 * k;
+    this.halo.material.opacity = 0.2 + 0.12 * k;
+    for (let i = 0; i < this.flames.length; i++) {
+      this.flames[i].position.y = 1.8 + Math.sin(t * 2.2 + i * 2 + this.phase) * 0.22;
+      this.flames[i].material.opacity = 0.4 + 0.2 * Math.sin(t * 3.1 + i + this.phase);
     }
-    this.flashLight.intensity = 70;
-  }
-
-  update(t, dt) {
-    this.ringA.rotation.z = t * 0.3;
-    this.ringB.rotation.z = -t * 0.5;
-    const pulse = 0.55 + 0.45 * Math.sin(t * 0.9 + this.group.position.x * 0.1);
-    this.column.material.opacity = 0.22 + 0.14 * pulse;
-
-    for (const p of this.clouds) {
-      const d = p.userData;
-      p.position.y = 0.6 + ((d.y0 + t * d.rise) % 15.4);
-      const a = d.a + t * d.spin;
-      p.position.x = Math.cos(a) * d.r;
-      p.position.z = Math.sin(a) * d.r;
-      p.material.opacity = 0.1 + 0.12 * Math.sin(t * 0.6 + d.a * 3) * (1 - (p.position.y / 15));
-      p.scale.setScalar(2.2 + 1.0 * Math.sin(t * 0.4 + d.a));
-    }
-
-    for (const f of this.flames) {
-      const d = f.userData;
-      const y = 0.3 + ((d.y0 + t * d.rise) % 7.6);
-      f.position.y = y;
-      const a = d.a + Math.sin(t * 0.9 + d.ph) * 0.35;
-      f.position.x = Math.cos(a) * d.r * (0.5 + y * 0.12);
-      f.position.z = Math.sin(a) * d.r * (0.5 + y * 0.12);
-      const k = 1 - y / 8.4;
-      const sc = d.size * (0.3 + k * 0.8);
-      f.scale.set(sc * 0.72, sc * 1.55, 1);
-      f.material.opacity = 0.16 + 0.5 * k * (0.7 + 0.3 * Math.sin(t * 9 + d.ph));
-    }
-    this.fireLight.intensity = 5 + 3.5 * (0.6 + 0.4 * Math.sin(t * 5.2) * Math.sin(t * 1.7));
-    if (this.fireCore) this.fireCore.material.opacity = 0.45 + 0.25 * (0.6 + 0.4 * Math.sin(t * 6.1) * Math.sin(t * 2.1));
-
-    const arr = this.embers.geometry.attributes.position;
-    for (let i = 0; i < arr.count; i++) {
-      let y = arr.array[i * 3 + 1] + this.emberSpeed[i] * 0.05;
-      if (y > 15) y = 0;
-      arr.array[i * 3] += Math.sin(t * 0.9 + this.emberSeed[i]) * 0.006;
-      arr.array[i * 3 + 2] += Math.cos(t * 0.8 + this.emberSeed[i]) * 0.006;
-      arr.array[i * 3 + 1] = y;
-    }
-    arr.needsUpdate = true;
-
-    // lightning: every few seconds, a short bright crackle
-    if (t > this.nextStrike) {
-      this.nextStrike = t + rand(3.4, 7.5);
-      this.strike(t);
-    }
-    const age = t - this.strikeAt;
-    for (const line of this.bolts) {
-      line.material.opacity = age < 0.6 ? Math.max(0, 1 - age * 1.7) : 0;
-    }
-    this.flashLight.intensity *= Math.exp(-dt * 7);
-
-    if (this.core) this.core.material.opacity = 0.4 + 0.24 * pulse;
-    for (let i = 0; i < this.crown.length; i++) {
-      const c = this.crown[i];
-      const a = (i / this.crown.length) * Math.PI * 2 + t * 0.12;
-      c.position.x = Math.cos(a) * 1.05;
-      c.position.z = Math.sin(a) * 1.05;
-      c.material.opacity = 0.22 + 0.14 * Math.sin(t * 0.5 + i);
-    }
-    this.label.material.opacity = 0.85 + 0.15 * pulse;
   }
 }
 
@@ -440,7 +313,7 @@ export class Space3D {
     this.lastVisiblePick = 0;
     this.updaters = [];
     this.input = { keys: new Set() };
-    this.yaw = 0; this.pitch = 0.44; this.dist = 13.6; this.baseDist = 13.6;
+    this.yaw = 0; this.pitch = 0.42; this.dist = 17.5; this.baseDist = 17.5;
     this.vel = new THREE.Vector3();
     this.moveTarget = null;
     this.moveQueue = null;
@@ -474,6 +347,9 @@ export class Space3D {
     this._fpsAcc = 0;
     this._fpsN = 0;
     this.teleportLock = 0;
+    this.lastInput = performance.now() / 1000;
+    this.selfSleeping = false;
+    this.sleepAfter = 5.0;
     this.beacons = [];
     this.npcArmed = true;
     this.npcCooldown = 0;
@@ -491,7 +367,7 @@ export class Space3D {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.22;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.camera = new THREE.PerspectiveCamera(72, 1, 0.1, 700);
+    this.camera = new THREE.PerspectiveCamera(74, 1, 0.1, 900);
     if (this.beaconsEl) this.buildBeacons();
     this.bindInput();
   }
@@ -560,38 +436,32 @@ export class Space3D {
       else if (o.isDirectionalLight) o.intensity *= 3.8;
       else if (o.isPointLight) o.intensity *= 10;
     });
-    scene.fog = new THREE.FogExp2(new THREE.Color(built.fog || "#0a0812").getHex(), 0.0085);
+    scene.fog = new THREE.FogExp2(new THREE.Color(built.fog || "#0a0812").getHex(), 0.0062);
     scene.add(new THREE.AmbientLight(0xc4b4d4, 0.58));
     scene.add(built.group);
     this.updaters = built.updaters || [];
 
-    // four pillars, at the corners of the glade
-    // three pillars lead to the neighbours in the same family, one crosses over
-    const meta = SPACE_META[spaceId];
-    const family = (meta && meta.family) || "healing";
-    const other = family === "kpop" ? "healing" : "kpop";
-    const list = FAMILY[family];
-    const n = list.length;
-    const fi = Math.max(0, list.indexOf(spaceId));
-    const neighbours = [
-      list[(fi + 1) % n],
-      list[(fi - 1 + n) % n],
-      list[(fi + 2) % n],
-      FAMILY[other][fi % FAMILY[other].length]
-    ];
-    const spots = built.portalSpots || [[-5.2, -5.6], [5.2, -5.6], [-5.2, 5.6], [5.2, 5.6]];
-    neighbours.forEach((dest, i) => {
-      const px = spots[i][0];
-      const pz = spots[i][1];
+    // nineteen pillars, one for every other place, on two calm rings out in
+    // the plaza. The whole pattern turns a little from room to room, so no two
+    // rooms are laid out the same way.
+    const n = SPACE_ORDER.length;
+    const fi = Math.max(0, SPACE_ORDER.indexOf(spaceId));
+    const destinations = [];
+    for (let k = 1; k < n; k++) destinations.push(SPACE_ORDER[(fi + k) % n]);
+    const turn = (fi * 2 * Math.PI) / n;
+    const cos = Math.cos(turn), sin = Math.sin(turn);
+    destinations.forEach((dest, i) => {
+      const slot = PORTAL_SLOTS[i % PORTAL_SLOTS.length];
+      const px = slot[0] * cos - slot[1] * sin;
+      const pz = slot[0] * sin + slot[1] * cos;
       const p = new Portal(dest, new THREE.Vector3(px, 0, pz), this.onTravel);
+      p.group.rotation.y = Math.atan2(-px, -pz);
       scene.add(p.group);
       this.portals.push(p);
-
-      const gx = px * 0.74, gz = pz * 0.74;
-      const guide = new Guide(dest, new THREE.Vector3(gx, 0, gz), p, i);
-      scene.add(guide.group);
-      this.guides.push(guide);
     });
+    // one pulse update for all nineteen, not nineteen timers
+    this.portalPulse = (t) => { for (const p of this.portals) p.update(t); };
+    this.updaters.push(this.portalPulse);
 
     // a keeper and a little stall at every building
     (built.buildings || []).forEach((b, i) => {
@@ -624,14 +494,14 @@ export class Space3D {
   }
 
   disposeScene() {
-    const shared = new Set([...Object.values(GEO), ...AVATAR_GEOMETRIES, ...NPC_GEOMETRIES]);
+    const shared = new Set([...Object.values(GEO), ...AVATAR_GEOMETRIES, ...NPC_GEOMETRIES, ...PORTAL_GEOMETRIES]);
     this.scene.traverse((node) => {
       if (node.geometry && !shared.has(node.geometry)) node.geometry.dispose();
       if (node.material) {
         const mats = Array.isArray(node.material) ? node.material : [node.material];
         for (const m of mats) {
           if (!m || typeof m.dispose !== "function") continue;
-          if (m.map && m.map.isCanvasTexture) m.map.dispose();
+          if (m.map && m.map.isCanvasTexture && !(m.map.userData && m.map.userData.shared)) m.map.dispose();
           m.dispose();
         }
       }
@@ -765,7 +635,7 @@ export class Space3D {
     p.tag = this.addTag(p.avatar, nick, false);
   }
 
-  movePeer(id, x, z, ry, nick, outfit, profile, halo) {
+  movePeer(id, x, z, ry, nick, outfit, profile, halo, sleeping) {
     let d = this.peerData.get(id);
     if (!d) {
       this.addPeer(id, nick || "Someone", { x, z, ry }, profile, halo);
@@ -791,6 +661,8 @@ export class Space3D {
         p.avatar.setEquip(maskToEquip(outfit));
       }
       if (typeof halo === "number" && p.avatar) { p.avatar.setScore(halo); p.avatar.setLevel(halo); }
+      if (typeof sleeping === "boolean") p.avatar.setSleeping(sleeping);
+      p.sleeping = !!sleeping;
     }
   }
 
@@ -946,8 +818,28 @@ export class Space3D {
   }
 
   /* ---- input: tap to walk, drag to look ---- */
+  noteInput() {
+    this.lastInput = performance.now() / 1000;
+    if (this.selfSleeping) this.wake();
+  }
+
+  wake() {
+    this.selfSleeping = false;
+    if (this.self) this.self.setSleeping(false);
+    this.lastInput = performance.now() / 1000;
+  }
+
+  sleepNow() {
+    if (!this.self || this.selfSleeping) return false;
+    this.selfSleeping = true;
+    this.self.setSleeping(true);
+    return true;
+  }
+
   bindInput() {
     const c = this.canvas;
+    window.addEventListener("pointerdown", () => this.noteInput(), { passive: true });
+    window.addEventListener("keydown", () => this.noteInput(), { passive: true });
     c.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       try { c.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
@@ -1069,6 +961,7 @@ export class Space3D {
 
   tap(clientX, clientY) {
     if (!this.scene) return;
+    this.noteInput();
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     this._ray.setFromCamera(ndc, this.camera);
@@ -1100,7 +993,7 @@ export class Space3D {
     }
     // 3) a pillar: travel
     const targets = [];
-    for (const p of this.portals) targets.push(p.column, p.ringA, p.ringB, p.label, p.sub, ...p.flames);
+    for (const p of this.portals) targets.push(p.column, p.ringA, p.label);
     const hits = this._ray.intersectObjects(targets, false);
     if (hits.length) {
       const p = hits[0].object.userData.portal;
@@ -1191,6 +1084,12 @@ export class Space3D {
     if (k.has("a") || k.has("arrowleft")) ix -= 1;
     if (k.has("d") || k.has("arrowright")) ix += 1;
     const len = Math.hypot(ix, iz);
+
+    // five quiet seconds and the character lies down to sleep
+    if (this.self && !this.selfSleeping) {
+      const still = !this.moveTarget && (!this.self.speed || this.self.speed < 0.25) && !(this.pointers && this.pointers.size);
+      if (still && now - (this.lastInput || 0) > (this.sleepAfter || 5)) this.sleepNow();
+    }
 
     const forward = this._tmp.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).normalize();
     const right = new THREE.Vector3(-forward.z, 0, forward.x);
@@ -1302,7 +1201,7 @@ export class Space3D {
 
     if (this.time > this.teleportLock) {
       for (const p of this.portals) {
-        if (Math.hypot(pos.x - p.group.position.x, pos.z - p.group.position.z) < 1.6) {
+        if (Math.hypot(pos.x - p.group.position.x, pos.z - p.group.position.z) < 2.4) {
           this.teleportLock = this.time + 2.5;
           this.moveTarget = null;
           this.onTravel(p.destId);
@@ -1346,7 +1245,7 @@ export class Space3D {
 
     this.updateBeacons();
     this.renderer.render(this.scene, this.camera);
-    this.onMove(pos.x, pos.z, this.self.group.rotation.y);
+    this.onMove(pos.x, pos.z, this.self.group.rotation.y, this.selfSleeping);
   }
 
   updateBeacons() {
@@ -1471,8 +1370,8 @@ export class Space3D {
       peersAll: [...this.peerData.values()].map((d) => ({ id: d.id, nick: d.nick, x: +d.x.toFixed(1), z: +d.z.toFixed(1) })),
       portals: this.portals.map((p) => ({ dest: p.destId, x: +p.group.position.x.toFixed(1), z: +p.group.position.z.toFixed(1) })),
       portalFx: this.portals.map((p) => ({
-        dest: p.destId, clouds: p.clouds.length, flames: p.flames.length,
-        bolts: p.bolts.length, hasLightning: p.bolts.some((b) => b.geometry.attributes.position)
+        dest: p.destId, flames: p.flames.length, labelled: !!p.label,
+        light: false, column: !!p.column
       })),
       guides: this.guides.map((g) => ({ dest: g.destId, x: +g.position.x.toFixed(1), z: +g.position.z.toFixed(1) })),
       keepers: this.keepers.map((k) => ({ shop: k.building.name, x: +k.position.x.toFixed(1), z: +k.position.z.toFixed(1) })),

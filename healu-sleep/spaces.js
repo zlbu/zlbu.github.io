@@ -1,6 +1,6 @@
 /* Healu Sleep — the twenty rooms.
    Each room is a small, walkable glade: three buildings you can step into (each
-   with a keeper and a little shop), four cloud-and-fire pillars at the corners,
+   with a keeper and a little shop), three cloud-and-fire pillars at the rim,
    and its own weather. The themes follow the places the long sleep videos keep
    returning to: a cabin with a fire, rain on a window, a firefly wood, an aurora
    over the snow, a bathhouse in the pines, a candlelit nave. */
@@ -15,20 +15,26 @@ import {
 } from "./props.js";
 
 import { SPACE_ORDER, SPACE_META } from "./meta.js";
+import { addLandmark } from "./landmarks.js";
+import { addSleepSpots, furnishSleepHall } from "./sleepspots.js";
 export { SPACE_ORDER, SPACE_META };
 
 /* ------------------------------------------------------------ the shared plan */
 
-export const ARENA = 11.0;              // how far you can walk from the middle
-const SPAWN = new THREE.Vector3(0, 0, 3.0);
-/* four pillars at the corners of the glade: on a portrait screen the camera
-   holds the two in front of you and a building beside each */
-export const PORTAL_SPOTS = [[-5.2, -5.6], [5.2, -5.6], [-5.2, 5.6], [5.2, 5.6]];
+export const ARENA = 52.0;              // how far you can walk from the middle
+const SPAWN = new THREE.Vector3(0, 0, 10.0);
+/* nineteen cloud-and-fire pillars stand in every room, one for each other
+   place, on two rings out in the plaza (space3d.js owns the exact slots).
+   Any two of them are at least fourteen metres apart. */
+export const PORTAL_MIN_GAP = 11;      // the check in tools/verify_web.py
 
+/* three buildings, set loosely around the middle of a very wide plaza */
+/* three halls, wide enough for several characters to lie down inside, set
+   loosely apart so a walk between them is a walk */
 const SLOTS = {
-  main: { x: 0, z: -7.6, w: 6.4, d: 5.6, h: 4.8, keeper: [1.9, -4.3], stall: [3.3, -4.1] },
-  left: { x: -7.0, z: -1.0, w: 4.6, d: 4.2, h: 4.0, keeper: [-5.9, 1.9], stall: [-4.8, 2.1] },
-  right: { x: 7.0, z: -1.0, w: 4.6, d: 4.2, h: 4.0, keeper: [5.9, 1.9], stall: [4.8, 2.1] }
+  main: { x: 0, z: -19.0, w: 11.0, d: 9.5, h: 6.8, doorW: 4.2, keeper: [4.2, -13.4], stall: [6.0, -13.2] },
+  left: { x: -21.0, z: -6.0, w: 9.0, d: 8.0, h: 6.0, doorW: 3.6, keeper: [-19.4, -1.4], stall: [-18.0, -1.2] },
+  right: { x: 21.0, z: -6.0, w: 9.0, d: 8.0, h: 6.0, doorW: 3.6, keeper: [19.4, -1.4], stall: [18.0, -1.2] }
 };
 
 function arena(opts) {
@@ -36,8 +42,19 @@ function arena(opts) {
   const updaters = [];
   group.add(skyDome(opts.sky[0], opts.sky[1], opts.sky[2]));
   if (opts.stars) group.add(stars(opts.stars, opts.starRadius || 300, opts.starColor || 0xdfe8ff, opts.starSize || 2.2));
-  const floor = groundDisc(ARENA + 30, opts.tex, opts.groundColor);
+  const floor = groundDisc(ARENA + 58, opts.tex, opts.groundColor, 2.6);
   group.add(floor);
+  // a dark hedge around the plaza, then the far country beyond it
+  const hedge = new THREE.Mesh(new THREE.CylinderGeometry(ARENA + 8.2, ARENA + 8.2, 2.6, 72, 1, true),
+    new THREE.MeshLambertMaterial({ color: 0x1d2a1c, side: THREE.DoubleSide }));
+  hedge.position.y = 1.3;
+  group.add(hedge);
+  // the paved band the pillars stand on, so the wide ground reads as a plaza
+  const rim = new THREE.Mesh(new THREE.RingGeometry(28, ARENA, 80),
+    new THREE.MeshLambertMaterial({ map: opts.tex, color: opts.pathColor || 0xa89e90, side: THREE.DoubleSide }));
+  rim.rotation.x = -Math.PI / 2;
+  rim.position.y = 0.045;
+  group.add(rim);
   // a worn stone way through the middle, from door to door
   const pathMat = new THREE.MeshLambertMaterial({ map: opts.tex, color: opts.pathColor || 0xa89e90 });
   const hub = mesh(GEO.circle, pathMat, 0, 0.07, 0.6, 2.9, 1, 2.9);
@@ -53,10 +70,20 @@ function arena(opts) {
     m.scale.set(len, w, 1);
     group.add(m);
   };
-  strip(0, 0.6, 0, -4.9, 2.2);
-  strip(0, 0.6, -4.9, 1.0, 1.8);
-  strip(0, 0.6, 4.9, 1.0, 1.8);
-  for (const [px, pz] of PORTAL_SPOTS) if (pz < 0) strip(0, 0.6, px * 0.8, pz * 0.8, 1.5);
+  strip(0, 0.6, 0, -13.4, 3.0);
+  strip(0, 0.6, -18.0, -1.6, 2.4);
+  strip(0, 0.6, 18.0, -1.6, 2.4);
+  // lamp posts in a wide ring: the plaza keeps its edges even at night
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    const r = ARENA * 0.9;
+    const lx = Math.cos(a) * r, lz = Math.sin(a) * r;
+    group.add(mesh(GEO.cyl, lam(0x2a2418), lx, 2.0, lz, 0.12, 4.0, 0.12));
+    const lamp = sprite(glowTexture(), 0xffc88a, 0.5, 1.9);
+    lamp.position.set(lx, 4.2, lz);
+    group.add(lamp);
+    updaters.push((t) => { lamp.material.opacity = 0.34 + 0.12 * Math.sin(t * 1.3 + i); });
+  }
   group.add(new THREE.HemisphereLight(opts.hemi[0], opts.hemi[1], opts.hemi[2]));
   const key = new THREE.DirectionalLight(opts.sun[0], opts.sun[1]);
   key.position.set(opts.sun[2], opts.sun[3], opts.sun[4]);
@@ -1213,13 +1240,20 @@ function placeSlots(g, updaters, defs) {
     if (!def) continue;
     const slot = SLOTS[key];
     const cfg = Object.assign({}, slot, def, { name: def.name });
+    // the main hall opens its roof to the sky: a glass skylight over the beds
+    if (key === "main" && cfg.skylight !== false) {
+      cfg.roof = "glass";
+      cfg.roofRise = cfg.roofRise || 2.1;
+      cfg.wallStyle = "half";
+    }
     const b = building(cfg);
+    if (key === "main") furnishSleepHall(b.group, cfg);
     g.add(b.group);
     flickerRoom(updaters, b.group);
     out.push({
       key, name: def.name,
       x: slot.x, z: slot.z, hw: (cfg.w || slot.w) / 2, hd: (cfg.d || slot.d) / 2, h: cfg.h || slot.h,
-      doorW: cfg.doorW || 2.4,
+      doorW: cfg.doorW || slot.doorW || 2.4,
       door: { x: slot.x, z: slot.z + (cfg.d || slot.d) / 2 },
       keeper: { x: slot.keeper[0], z: slot.keeper[1] },
       stall: { x: slot.stall[0], z: slot.stall[1], rot: 0 }
@@ -1239,52 +1273,30 @@ function placeSlots(g, updaters, defs) {
   return out;
 }
 
-/* what stands on the horizon of each place — a hundred silhouettes, two or
-   three to a room, all of them far enough out to cost almost nothing */
+/* what stands on the horizon of each place — a hundred silhouettes, five to a
+   room, all of them far enough out to cost almost nothing. The K-Pop Demon
+   Hunters landmarks (landmarks.js) stand a little closer, one per room. */
 const SKYLINE_PLAN = {
-  /* ---- the twenty quiet places ---- */
-  meditation: [["taj", 30, -26, 0.85], ["bigben", -28, -30, 0.7], ["kinkakuji", 0, -36, 0.55]],
-  desert: [["pyramids", 26, -30, 1.0], ["sphinx", 8, -34, 0.8], ["burj", -28, -32, 0.7]],
-  cathedral: [["sagrada", 26, -30, 0.95], ["notreDame", -28, -28, 0.8], ["eiffel", 2, -38, 0.7]],
-  temple: [["fujiTorii", 28, -28, 0.9], ["taj", -28, -30, 0.7], ["kinkakuji", 2, -38, 0.55]],
-  chapel: [["pisa", 26, -28, 0.9], ["notreDame", -26, -30, 0.7], ["sagrada", 2, -38, 0.55]],
-  ancient: [["parthenon", 28, -28, 0.85], ["colosseum", -28, -30, 0.8], ["taj", 2, -38, 0.55]],
-  church: [["gothic", -26, -28, 0.9], ["bigben", 28, -30, 0.75], ["notreDame", 2, -40, 0.55]],
-  forest: [["everland", 28, -30, 0.9], ["fujiTorii", -28, -26, 0.7], ["taj", 0, -38, 0.5]],
-  playground: [["everland", -26, -28, 0.85], ["taipei101", 28, -32, 0.6]],
-  meadow: [["everland", 30, -28, 0.85], ["greatWall", -28, -32, 0.7]],
-  school: [["lotte", 26, -30, 0.75], ["empire", -26, -32, 0.65]],
-  library: [["bigben", 26, -30, 0.8], ["notreDame", -28, -26, 0.7]],
-  lake: [["opera", 26, -30, 0.9], ["marina", -28, -32, 0.65], ["goldenGate", 0, -40, 0.6]],
-  bamboo: [["kinkakuji", 28, -28, 0.85], ["taj", -28, -30, 0.6]],
-  snow: [["eiffel", -28, -28, 0.7], ["gothic", 26, -30, 0.75], ["kinkakuji", 2, -38, 0.5]],
-  observatory: [["lotte", 28, -30, 0.8], ["taipei101", -26, -32, 0.6]],
-  cliff: [["opera", -26, -30, 0.85], ["liberty", 28, -28, 0.7], ["goldenGate", 0, -42, 0.55]],
-  rooftop: [["lotte", 26, -28, 0.85], ["petronas", -28, -30, 0.7], ["empire", 2, -40, 0.55]],
-  cherry: [["everland", 28, -30, 0.8], ["kinkakuji", -26, -28, 0.6]],
-  cafe: [["empire", 26, -30, 0.7], ["gothic", -28, -28, 0.65], ["lotte", 2, -38, 0.55]],
-
-  /* ---- the twenty Seoul nights ---- */
-  penthouse: [["lotte", 26, -30, 0.9], ["empire", -28, -28, 0.7], ["taipei101", 2, -40, 0.6]],
-  nseoultower: [["namsanTower", -22, -30, 0.85], ["lotte", 26, -30, 0.85], ["empire", 2, -40, 0.6]],
-  jamsil: [["lotte", 26, -30, 0.95], ["everland", -30, -28, 0.7], ["taipei101", 0, -42, 0.55]],
-  myeongdong: [["lotte", 24, -30, 0.85], ["petronas", -28, -28, 0.65], ["empire", 0, -40, 0.55]],
-  cheongdam: [["lotte", -26, -32, 0.85], ["goldenGate", 26, -30, 0.7], ["petronas", 0, -42, 0.55]],
-  ttukseom: [["lotte", 26, -32, 0.9], ["incheonBridge", -28, -28, 0.75], ["opera", 0, -42, 0.5]],
-  naksan: [["greatWall", -28, -30, 0.8], ["namsanTower", 26, -30, 0.75], ["lotte", 0, -42, 0.55]],
-  bukchon: [["gyeongbokgung", -24, -30, 0.9], ["gwanghwamun", 24, -32, 0.8], ["sungnyemun", 0, -42, 0.6]],
-  coex: [["lotte", 26, -30, 0.9], ["taipei101", -28, -30, 0.7], ["petronas", 0, -42, 0.55]],
-  bathhouse: [["lotte", 28, -32, 0.65], ["gothic", -26, -28, 0.6]],
-  herbal: [["taj", -26, -30, 0.65], ["kinkakuji", 26, -30, 0.55]],
-  awards: [["sagrada", 26, -30, 0.9], ["notreDame", -28, -28, 0.75], ["eiffel", 0, -42, 0.6]],
-  backstage: [["lotte", 28, -30, 0.7], ["empire", -28, -32, 0.6]],
-  jet: [["burj", -28, -30, 0.75], ["taipei101", 26, -32, 0.65], ["lotte", 0, -44, 0.55]],
-  honmoon: [["taj", 26, -30, 0.9], ["kinkakuji", -28, -28, 0.7], ["fujiTorii", 0, -42, 0.55]],
-  gwima: [["burj", 28, -32, 0.7], ["sagrada", -26, -30, 0.65]],
-  ramyeon: [["lotte", 26, -30, 0.75], ["sungnyemun", -26, -32, 0.6]],
-  metro: [["lotte", 28, -32, 0.8], ["taipei101", -26, -30, 0.6]],
-  museum: [["parthenon", 26, -30, 0.85], ["dabotap", -26, -28, 0.8], ["cheomseongdae", 0, -40, 0.7]],
-  namsan: [["namsanTower", -24, -30, 0.95], ["lotte", 26, -32, 0.9], ["everland", 0, -44, 0.6]]
+  meditation: [["taj", 100, -100, 0.8], ["kinkakuji", -100, -106, 0.55], ["pisa", 106, -20, 0.5], ["dabotap", -106, -27, 0.6], ["fujiTorii", 0, -140, 0.5]],
+  desert: [["pyramids", 93, -106, 1.0], ["sphinx", 33, -120, 0.8], ["burj", -100, -113, 0.7], ["petronas", -100, -27, 0.6], ["colosseum", 100, -33, 0.6]],
+  cathedral: [["sagrada", 93, -106, 0.95], ["notreDame", -100, -100, 0.8], ["eiffel", 6, -133, 0.7], ["gothic", -100, -27, 0.6], ["liberty", 100, -40, 0.5]],
+  temple: [["fujiTorii", 100, -100, 0.85], ["taj", -100, -106, 0.7], ["kinkakuji", 6, -133, 0.55], ["greatWall", -100, -27, 0.7], ["gyeongbokgung", 100, -33, 0.55]],
+  chapel: [["pisa", 93, -100, 0.9], ["notreDame", -93, -106, 0.7], ["sagrada", 6, -133, 0.55], ["parthenon", -100, -27, 0.6], ["bigben", 100, -33, 0.55]],
+  ancient: [["parthenon", 100, -100, 0.85], ["colosseum", -100, -106, 0.8], ["taj", 6, -133, 0.55], ["greatWall", -100, -27, 0.65], ["angkor", 100, -33, 0.55]],
+  church: [["gothic", -93, -100, 0.9], ["bigben", 100, -106, 0.75], ["notreDame", 6, -140, 0.55], ["sagrada", 100, -27, 0.5], ["pisa", -100, -33, 0.5]],
+  forest: [["everland", 100, -106, 0.85], ["fujiTorii", -100, -93, 0.7], ["taj", 0, -133, 0.5], ["kinkakuji", -100, -27, 0.55], ["greatWall", 100, -27, 0.55]],
+  playground: [["everland", -93, -100, 0.85], ["taipei101", 100, -113, 0.6], ["lotte", 0, -140, 0.6], ["marina", 100, -33, 0.5], ["pisa", -100, -27, 0.45]],
+  meadow: [["everland", 106, -100, 0.85], ["greatWall", -100, -113, 0.7], ["taj", 0, -140, 0.5], ["angkor", -100, -27, 0.55], ["namsanTower", 100, -33, 0.55]],
+  school: [["lotte", 93, -106, 0.75], ["empire", -93, -113, 0.65], ["taipei101", 0, -140, 0.5], ["sungnyemun", -100, -27, 0.6], ["gwanghwamun", 100, -33, 0.55]],
+  library: [["bigben", 93, -106, 0.8], ["notreDame", -100, -93, 0.7], ["empire", 0, -140, 0.5], ["pisa", -100, -27, 0.5], ["gothic", 100, -33, 0.5]],
+  lake: [["opera", 93, -106, 0.9], ["marina", -100, -113, 0.65], ["goldenGate", 0, -140, 0.6], ["incheonBridge", 100, -33, 0.6], ["liberty", -100, -27, 0.5]],
+  bamboo: [["kinkakuji", 100, -100, 0.85], ["taj", -100, -106, 0.6], ["fujiTorii", 0, -140, 0.55], ["dabotap", -100, -27, 0.5], ["gyeongbokgung", 100, -33, 0.5]],
+  snow: [["eiffel", -100, -100, 0.7], ["gothic", 93, -106, 0.75], ["kinkakuji", 6, -133, 0.5], ["pisa", 100, -27, 0.45], ["notreDame", -100, -27, 0.45]],
+  observatory: [["lotte", 100, -106, 0.8], ["taipei101", -93, -113, 0.6], ["namsanTower", 0, -140, 0.7], ["empire", -100, -27, 0.6], ["burj", 100, -33, 0.5]],
+  cliff: [["opera", -93, -106, 0.85], ["liberty", 100, -100, 0.7], ["goldenGate", 0, -146, 0.55], ["marina", 100, -33, 0.5], ["incheonBridge", -100, -27, 0.55]],
+  rooftop: [["lotte", 93, -100, 0.85], ["petronas", -100, -106, 0.7], ["empire", 6, -140, 0.55], ["taipei101", -100, -27, 0.55], ["burj", 100, -33, 0.6]],
+  cherry: [["everland", 100, -106, 0.8], ["kinkakuji", -93, -100, 0.6], ["taj", 0, -140, 0.5], ["gyeongbokgung", -100, -27, 0.5], ["gwanghwamun", 100, -33, 0.5]],
+  cafe: [["empire", 93, -106, 0.7], ["gothic", -100, -100, 0.65], ["lotte", 6, -133, 0.55], ["bigben", 100, -33, 0.5], ["sungnyemun", -100, -27, 0.55]]
 };
 
 const BUILDERS = {
@@ -1300,10 +1312,13 @@ export function buildSpace(id) {
   const fn = BUILDERS[id] || BUILDERS.meditation;
   const built = fn();
   built.id = id;
-  built.portalSpots = PORTAL_SPOTS;
   for (const [kind, x, z, scale] of SKYLINE_PLAN[id] || []) {
     landmark(built.group, kind, x, z, { scale });
   }
+  // the K-Pop Demon Hunters place that lives in this room
+  built.landmark = addLandmark(built.group, id, built.updaters);
+  // camp cot, day bed, hammock, tent and treehouse, scattered across the plaza
+  built.sleepSpots = addSleepSpots(built.group, built.updaters, Math.max(0, SPACE_ORDER.indexOf(id)));
   built.colliders = built.colliders || [];
   // gather the colliders of every building
   built.boxes = (built.buildings || []).map((b) => ({ x: b.x, z: b.z, hw: b.hw, hd: b.hd }));
@@ -1321,872 +1336,3 @@ export function buildSpace(id) {
   return built;
 }
 
-/* ============================================================ K-Pop Demon Hunters
-   Twenty Seoul nights. Same glade plan, different city: each one has its three
-   buildings with a keeper, four cloud-and-fire pillars, and its own landmarks. */
-
-function neonSkyline(g, count = 30, radius = 34, heights = [8, 26]) {
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + rand(-0.08, 0.08);
-    const r = radius * rand(0.9, 1.3);
-    const h = rand(heights[0], heights[1]);
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    g.add(mesh(GEO.box, lam(0x10131c), x, h / 2 - 3, z, rand(3.2, 6.5), h, rand(3.2, 6.5)));
-    for (let k = 0; k < 5; k++) {
-      if (Math.random() > 0.55) continue;
-      g.add(mesh(GEO.box, new THREE.MeshBasicMaterial({ color: Math.random() > 0.5 ? 0xffd7a0 : 0x9fd8ff, fog: false }),
-        x + rand(-1.2, 1.2), rand(1, Math.max(2, h - 4)), z + rand(-1.2, 1.2), 0.22, 0.22, 0.22));
-    }
-  }
-}
-
-function towerProp(g, x, z, h = 26) {
-  g.add(mesh(GEO.cyl, lam(0x2a2e36), x, h * 0.35, z, 1.5, h * 0.7, 1.5));
-  g.add(mesh(GEO.cyl, lam(0x3a3e48), x, h * 0.72, z, 2.3, 3.4, 2.3));
-  g.add(mesh(GEO.cyl, lam(0x5a6070), x, h * 0.9, z, 0.28, h * 0.3, 0.28));
-  const lamp = sprite(glowTexture(), 0xdff0ff, 0.8, 8);
-  lamp.position.set(x, h * 0.74, z);
-  g.add(lamp);
-  return lamp;
-}
-
-function waveScreen(g, U, x, z, w = 16, h = 7) {
-  const tex = canvasTex(256, 128, (c, cw, ch) => {
-    const grd = c.createLinearGradient(0, 0, 0, ch);
-    grd.addColorStop(0, "#0a2a6a");
-    grd.addColorStop(0.5, "#1f8ad8");
-    grd.addColorStop(1, "#7ae0ff");
-    c.fillStyle = grd; c.fillRect(0, 0, cw, ch);
-    c.strokeStyle = "rgba(255,255,255,0.35)";
-    c.lineWidth = 2;
-    for (let i = 0; i < 6; i++) {
-      c.beginPath();
-      for (let px = 0; px <= cw; px += 8) {
-        const y = ch * (0.35 + i * 0.1) + Math.sin(px * 0.05 + i) * 8;
-        if (px === 0) c.moveTo(px, y); else c.lineTo(px, y);
-      }
-      c.stroke();
-    }
-  }, [2, 1]);
-  const scr = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.72, w * 0.72, h, 28, 1, true, -0.55, 1.1),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.9, side: THREE.DoubleSide, fog: false }));
-  scr.position.set(x, h * 0.62, z);
-  g.add(scr);
-  const glow = sprite(glowTexture(), 0x6fc8ff, 0.35, w * 1.1);
-  glow.position.set(x, h * 0.62, z + 1.2);
-  g.add(glow);
-  U.push((t) => { tex.offset.x = (t * 0.02) % 1; glow.material.opacity = 0.25 + 0.12 * Math.sin(t * 0.8); });
-  return scr;
-}
-
-function hanokRoof(g, x, y, z, w, d, color = 0x2a2a30) {
-  const mat = lam(color);
-  const roof = mesh(GEO.box, mat, x, y, z, w, 0.22, d);
-  roof.rotation.x = 0.06;
-  g.add(roof);
-  for (const sx of [-1, 1]) {
-    const eave = mesh(GEO.box, mat, x + sx * (w / 2 + 0.3), y - 0.18, z, 1.0, 0.18, d + 0.6);
-    eave.rotation.z = sx * 0.28;
-    g.add(eave);
-  }
-  for (let i = 0; i < 5; i++) {
-    g.add(mesh(GEO.cyl, mat, x - w / 2 + (w / 4) * i, y + 0.16, z - d / 2, 0.06, 0.5, 0.06));
-  }
-}
-
-function crystals(g, U, count = 12, color = 0xd8306a) {
-  const list = [];
-  for (let i = 0; i < count; i++) {
-    const a = Math.random() * Math.PI * 2, r = rand(3.5, 9);
-    const h = rand(1.6, 4.4);
-    const c = mesh(new THREE.ConeGeometry(rand(0.4, 0.9), h, 6),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
-      Math.cos(a) * r, h / 2, Math.sin(a) * r);
-    c.rotation.z = rand(-0.2, 0.2);
-    g.add(c);
-    list.push({ m: c, ph: Math.random() * 6.28 });
-  }
-  U.push((t) => {
-    for (const c of list) {
-      c.m.material.opacity = 0.35 + 0.25 * Math.sin(t * 1.2 + c.ph);
-      c.m.rotation.y = t * 0.15 + c.ph;
-    }
-  });
-}
-
-function streetTent(g, x, z, color = 0xd85a3a) {
-  const grp = new THREE.Group();
-  grp.position.set(x, 0, z);
-  for (const sx of [-1.2, 1.2]) grp.add(mesh(GEO.cyl, lam(0x3a3028), sx, 1.2, -0.5, 0.05, 2.4, 0.05));
-  const top = mesh(GEO.plane, lam(color, { side: THREE.DoubleSide }), 0, 2.4, 0, 2.8, 2.0);
-  top.rotation.x = -Math.PI / 2 + 0.25;
-  grp.add(top);
-  grp.add(mesh(GEO.box, lam(0x5a3f2c), 0, 0.5, 0, 1.8, 1.0, 0.6));
-  const lamp = sprite(glowTexture(), 0xffc07a, 0.85, 1.6);
-  lamp.position.set(0, 2.0, 0.2);
-  grp.add(lamp);
-  const light = new THREE.PointLight(0xffb070, 5, 9, 2);
-  light.position.set(0, 2.2, 0.3);
-  grp.add(light);
-  g.add(grp);
-  return { lamp, light };
-}
-
-function archGate(g, x, z, color = 0xffd27a, height = 5.4) {
-  const grp = new THREE.Group();
-  grp.position.set(x, 0, z);
-  for (const sx of [-1.5, 1.5]) grp.add(mesh(GEO.cyl, lam(0x8a7448), sx, height / 2, 0, 0.12, height, 0.12));
-  const arch = mesh(new THREE.TorusGeometry(1.5, 0.11, 6, 24, Math.PI), new THREE.MeshBasicMaterial({
-    color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
-  }), 0, height, 0);
-  grp.add(arch);
-  const veil = mesh(GEO.plane, new THREE.MeshBasicMaterial({
-    color, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
-  }), 0, height / 2, 0, 2.9, height);
-  grp.add(veil);
-  const glow = sprite(glowTexture(), color, 0.5, 6);
-  glow.position.set(0, height * 0.6, 0);
-  grp.add(glow);
-  g.add(grp);
-  return grp;
-}
-
-function seatRing(g, radius = 10, count = 22, color = 0x2a2430) {
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2;
-    const x = Math.cos(a) * radius, z = Math.sin(a) * radius;
-    const s = mesh(GEO.box, lam(color), x, 0.35, z, 1.6, 0.3, 0.7);
-    s.rotation.y = -a;
-    g.add(s);
-  }
-}
-
-/* ---- furniture for the Seoul rooms ---- */
-const KF = {
-  lounge(grp, s) {
-    grp.add(mesh(GEO.box, lam(0x3a3244), 0, 0.4, -0.6, 4.6, 0.7, 1.6));
-    grp.add(mesh(GEO.box, lam(0x4a4256), 0, 0.9, -1.2, 4.6, 0.7, 0.4));
-    table(grp, 0, 1.2, 1.0, 0.5, 0x2a2432);
-    for (let i = 0; i < 3; i++) candle(grp, -1.2 + i * 1.2, 0.6, 1.2, 0xffd39a, 0.08, i === 1);
-    const scr = mesh(GEO.plane, new THREE.MeshBasicMaterial({ color: 0x2a4a7a, fog: false }), 0, 2.4, -s.d / 2 + 0.35, 3.4, 1.8);
-    grp.add(scr);
-  },
-  hanok(grp, s) {
-    rug(grp, 0, 0.5, 4.4, 3.4, 0x8a7a5a);
-    table(grp, 0, 0.5, 0.9, 0.45, 0x5a4028);
-    cushions(grp, s);
-    teaSet(grp, 0, 0.85, 0.5);
-    grp.add(mesh(GEO.plane, lam(0xe8dcc0), -s.w / 2 + 0.5, 1.6, 0, 0.1, 2.4, s.d - 1.4));
-    candle(grp, 1.4, 0.5, -1.2, 0xffd39a, 0.1, true);
-  },
-  bath(grp, s) {
-    grp.add(mesh(GEO.circle, new THREE.MeshBasicMaterial({ color: 0x6fc8c8, transparent: true, opacity: 0.8 }), 0, 0.14, 0.4, 2.4, 1.7));
-    grp.add(mesh(GEO.circle, new THREE.MeshBasicMaterial({ color: 0x6fc8c8, transparent: true, opacity: 0.8 }), -2.2, 0.14, -1.4, 1.2, 1.0));
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      grp.add(mesh(GEO.box, lam(0x5a6a70), Math.cos(a) * 2.6, 0.12, 0.4 + Math.sin(a) * 1.9, 0.5, 0.24, 0.5));
-    }
-    grp.add(mesh(GEO.box, lam(0x5a4028), 0, 0.3, -s.d / 2 + 0.8, 3.0, 0.5, 0.6));
-    for (let i = 0; i < 4; i++) grp.add(mesh(GEO.cyl, lam(0x8a8070), 0, 0.5, -s.d / 2 + 0.6 + i * 2.6, 0.44, 0.1, 0.44));
-  },
-  clinic(grp, s) {
-    const drawer = new THREE.MeshLambertMaterial({ map: TEX.books(), color: 0xa08a70 });
-    grp.add(mesh(GEO.box, drawer, 0, 1.4, -s.d / 2 + 0.6, s.w - 1.8, 2.6, 0.6));
-    table(grp, 0, 0.8, 0.9, 0.9, 0x5a4028);
-    for (let i = 0; i < 5; i++) grp.add(mesh(GEO.cyl, lam(0xd8c8a0), -1.4 + i * 0.7, 1.2, 0.8, 0.14, 0.3, 0.14));
-    candle(grp, 1.6, 0.6, 1.4, 0xffd9a0, 0.1, true);
-  },
-  dressing(grp, s) {
-    grp.add(mesh(GEO.box, lam(0x3a3030), 0, 1.2, -s.d / 2 + 0.6, s.w - 1.6, 2.4, 0.4));
-    const mirror = mesh(GEO.plane, new THREE.MeshBasicMaterial({ color: 0xd8e4f0, fog: false }), 0, 1.6, -s.d / 2 + 0.82, s.w - 2.4, 1.9);
-    grp.add(mirror);
-    for (let i = 0; i < 8; i++) {
-      const x = -1.9 + i * 0.55;
-      const b = sprite(glowTexture(), 0xffe6b0, 0.9, 0.42);
-      b.position.set(x, 2.5, -s.d / 2 + 0.9);
-      grp.add(b);
-    }
-    grp.add(mesh(GEO.box, lam(0x5a4a3a), 0, 0.75, 0.2, 2.6, 0.16, 0.9));
-    for (let i = 0; i < 5; i++) {
-      grp.add(mesh(GEO.box, lam([0xf0c0d0, 0xc0d8f0, 0xe8e0c0, 0xd0c0f0, 0xf0d8c0][i]), 2.2, 1.5, -1.2 + i * 0.42, 0.1, 1.0, 0.34));
-    }
-  },
-  cabin(grp, s) {
-    for (const sx of [-1, 1]) {
-      grp.add(mesh(GEO.box, lam(0x3a3444), sx * 1.7, 0.55, 0, 1.4, 1.0, 2.6));
-      grp.add(mesh(GEO.box, lam(0x4a4454), sx * 1.9, 1.0, 0, 0.3, 0.9, 2.6));
-    }
-    table(grp, 0, 0.4, 0.7, 0.5, 0x2a2630);
-    const win = mesh(new THREE.CylinderGeometry(1.05, 1.05, 2.2, 16, 1, true, -0.6, 1.2),
-      new THREE.MeshBasicMaterial({ color: 0xbfd8ff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, fog: false }), 0, 1.7, -s.d / 2 + 1.2);
-    win.rotation.x = Math.PI / 2;
-    grp.add(win);
-  },
-  shrine(grp, s) {
-    altar(grp, s, 0x6a5430);
-    for (const sx of [-1.6, 1.6]) {
-      grp.add(mesh(GEO.cyl, lam(0xc9a86a), sx, 2.0, -s.d / 2 + 1.4, 0.1, 4.0, 0.1));
-      const lightBeam = sprite(glowTexture(), 0xffe0a0, 0.4, 2.0);
-      lightBeam.position.set(sx, 2.2, -s.d / 2 + 1.6);
-      grp.add(lightBeam);
-    }
-    rug(grp, 0, 0.6, 4.0, 3.0, 0x4a3a22);
-  },
-  crystal(grp, s) {
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      grp.add(mesh(new THREE.ConeGeometry(0.28, 1.8, 6),
-        new THREE.MeshBasicMaterial({ color: 0xd8306a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
-        Math.cos(a) * 2.2, 0.9, Math.sin(a) * 2.0));
-    }
-    grp.add(mesh(GEO.box, lam(0x2a1420), 0, 0.5, 0, 3.4, 1.0, 2.4));
-  },
-  ramyeon(grp, s) {
-    counter(grp, s, 0x5a3f2c);
-    for (let i = 0; i < 4; i++) {
-      grp.add(mesh(GEO.cyl, lam(0x8a6a4a), -1.4 + i * 1.0, 0.55, 0.6, 0.28, 0.9, 0.28));
-      grp.add(mesh(GEO.cyl, lam(0xd8b070), -1.4 + i * 1.0, 1.02, 0.6, 0.3, 0.1, 0.3));
-    }
-    for (let i = 0; i < 3; i++) {
-      grp.add(mesh(GEO.cyl, lam(0x8a6a4a), -0.6 + i * 0.7, 1.15, -s.d / 2 + 1.0, 0.16, 0.3, 0.16));
-      const st = sprite(cloudTexture(), 0xf0f4f8, 0.14, 1.0, false);
-      st.position.set(-0.6 + i * 0.7, 1.5, -s.d / 2 + 1.0);
-      grp.add(st);
-    }
-  },
-  metro(grp, s) {
-    for (const sx of [-1.4, 1.4]) {
-      grp.add(mesh(GEO.box, lam(0x3a3a42), sx, 1.3, 0, 0.5, 2.6, 0.5));
-      grp.add(mesh(GEO.cyl, lam(0x4a4a54), sx * 2.0, 1.4, -s.d / 2 + 1.0, 0.24, 2.8, 0.24));
-    }
-    grp.add(mesh(GEO.box, lam(0x2a2a32), 0, 0.55, 1.2, 4.2, 0.16, 0.7));
-    grp.add(mesh(GEO.box, lam(0x2a2a32), 0, 0.85, 1.4, 4.2, 0.5, 0.12));
-    const strip = mesh(GEO.plane, new THREE.MeshBasicMaterial({ color: 0x6fd8ff, fog: false }), 0, 2.4, -s.d / 2 + 0.4, 3.4, 0.16);
-    grp.add(strip);
-  },
-  museum(grp, s) {
-    for (const sx of [-1.8, 1.8]) {
-      grp.add(mesh(GEO.cyl, lam(0x8a8478), sx, 1.5, -1.0, 0.3, 3.0, 0.3));
-      grp.add(mesh(GEO.box, lam(0x8a8478), sx, 3.05, -1.0, 0.9, 0.2, 0.9));
-    }
-    grp.add(mesh(GEO.box, lam(0x5a5448), 0, 0.6, 0.4, 1.4, 1.2, 1.0));
-    grp.add(mesh(GEO.sphHi, lam(0xb8a888), 0, 1.4, 0.4, 0.4, 0.5, 0.4));
-  },
-  stage(grp, s) {
-    grp.add(mesh(GEO.cyl, lam(0x2a2436), 0, 0.35, -0.6, 2.6, 0.7, 2.2));
-    for (const sx of [-2.0, 2.0]) grp.add(mesh(GEO.box, lam(0x1a1820), sx, 1.1, -1.4, 0.7, 2.2, 0.7));
-    for (let i = 0; i < 3; i++) {
-      const sp = sprite(glowTexture(), [0xffb0d0, 0x9fd8ff, 0xffe0a0][i], 0.5, 2.2);
-      sp.position.set(-1.6 + i * 1.6, 3.0, -2.0);
-      grp.add(sp);
-    }
-  },
-  train(grp, s) {
-    for (let r = 0; r < 3; r++) for (const sx of [-1.2, 1.2]) {
-      grp.add(mesh(GEO.box, lam(0x3a5a7a), sx, 0.55, -1.6 + r * 1.5, 2.0, 0.16, 0.6));
-      grp.add(mesh(GEO.box, lam(0x2a4058), sx, 0.95, -1.9 + r * 1.5, 2.0, 0.7, 0.14));
-    }
-    for (const sx of [-1, 1]) {
-      const w = mesh(GEO.plane, new THREE.MeshBasicMaterial({ color: 0x9fc8ff, transparent: true, opacity: 0.35, fog: false, side: THREE.DoubleSide }),
-        sx * (s.w / 2 - 0.35), 1.7, 0, s.d - 1.2, 1.4);
-      w.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-      grp.add(w);
-    }
-  }
-};
-
-function kpopRoom(cfg) {
-  const b = arena({
-    sky: cfg.sky, tex: cfg.tex, groundColor: cfg.ground, pathColor: cfg.pathColor,
-    stars: cfg.stars || 0, hemi: cfg.hemi, sun: cfg.sun
-  });
-  const g = b.group, U = b.updaters;
-  if (cfg.scene) cfg.scene(g, U);
-  const B = placeSlots(g, U, cfg.buildings);
-  return { group: g, updaters: U, buildings: B, radius: ARENA, spawn: SPAWN, fog: b.fog, clamp: circleClamp(ARENA) };
-}
-
-function buildPenthouse() {
-  return kpopRoom({
-    sky: ["#05070f", "#0e1730", "#0a0d18"], tex: TEX.stone("#22242e", "rgba(8,9,14,0.9)"), groundColor: 0xa8acbc,
-    stars: 260, hemi: [0x9fb0e0, 0x0a0c14, 0.62], sun: [0xcdd8ff, 0.35, 20, 50, 30],
-    scene: (g, U) => {
-      neonSkyline(g, 34, 30, [10, 34]);
-      const moon = sprite(glowTexture(), 0xdfe8ff, 0.7, 14);
-      moon.position.set(-30, 26, -40);
-      g.add(moon);
-      for (let i = 0; i < 5; i++) {
-        const l = lantern(g, -6 + i * 3, 7.6, 0xbfd4ff, 2.6, 3.4);
-        U.push((t) => { l.halo.material.opacity = 0.35 + 0.12 * Math.sin(t * 1.6 + i); });
-      }
-      weather(g, U, "motes", { count: 60, spread: 16, height: 8, color: 0xcfe0ff });
-    },
-    buildings: {
-      main: { name: "Sky Lounge", wallStyle: "glass", wall: 0x5a6270, roof: "flat", roofColor: 0x2a2e38, glassTint: 0x9fc4e8,
-        windows: 0, floorColor: 0x3a3e48, innerColor: 0x9fb8e8, innerPower: 12, furnish: KF.lounge },
-      left: { name: "Mix Room", wall: 0x3a3e4a, roof: "flat", roofColor: 0x22262e, windows: 1, floorColor: 0x2e323c,
-        furnish: (grp, s) => { counter(grp, s, 0x2a2e38); KF.dressing(grp, s); } },
-      right: { name: "Glass Atrium", wallStyle: "glass", wall: 0x5a6270, roof: "glass", roofRise: 1.6, frame: 0x3a4048,
-        glassTint: 0xbfe0ff, windows: 0, floorColor: 0x3a3e48, furnish: KF.lounge }
-    }
-  });
-}
-
-function buildNSeoulTower() {
-  return kpopRoom({
-    sky: ["#060a16", "#14203a", "#0a1020"], tex: TEX.grass(), groundColor: 0x8a9a86, stars: 320,
-    hemi: [0xa8c0e8, 0x0c1218, 0.6], sun: [0xd0e0ff, 0.32, -20, 50, 20],
-    scene: (g, U) => {
-      towerProp(g, -2, -20, 30);
-      neonSkyline(g, 22, 40, [8, 26]);
-      for (let i = 0; i < 20; i++) {
-        const a = Math.random() * Math.PI * 2, r = rand(14, 26);
-        pine(g, Math.cos(a) * r, Math.sin(a) * r, rand(7, 13));
-      }
-      seatRing(g, 8.4, 14, 0x3a3a34);
-      weather(g, U, "motes", { count: 70, spread: 18, height: 9, color: 0xcfe0ff });
-    },
-    buildings: {
-      main: { name: "Octagonal Pavilion", wallStyle: "open", wall: 0x6a4a34, roof: "pagoda", roofColor: 0x2a2118,
-        floorColor: 0x4a3828, furnish: (grp, s) => { cushions(grp, s); table(grp, 0, 0.5, 0.9, 0.7); teaSet(grp, 0, 1.1, 0.48); } },
-      left: { name: "Beacon Room", wall: 0x4a4e58, roof: "flat", roofColor: 0x2a2e36, windows: 1, floorColor: 0x3a3e46,
-        furnish: (grp, s) => { counter(grp, s, 0x3a3e46); KF.museum(grp, s); } },
-      right: { name: "Cable Hut", wall: 0x5a4a3a, roof: "gable", roofRise: 1.2, windows: 1, floorColor: 0x3a2c1e,
-        furnish: (grp, s) => { table(grp, 0.4, 0.6, 0.9); chairs(grp, 0.4, 0.6); candle(grp, -1.4, 0.6, 1.2, 0xffd9a0, 0.1, true); } }
-    }
-  });
-}
-
-function buildJamsil() {
-  return kpopRoom({
-    sky: ["#05060f", "#101a34", "#080a14"], tex: TEX.gravel(), groundColor: 0x8a9098, stars: 200,
-    hemi: [0x9fb0e0, 0x0a0c14, 0.55], sun: [0xcdd8ff, 0.3, -30, 40, 20],
-    scene: (g, U) => {
-      for (let i = 0; i < 3; i++) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(13 + i * 2.4, 0.5, 6, 40, Math.PI * 1.2),
-          lam(0x2a2e38));
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.y = 2 + i * 1.6;
-        ring.rotation.z = 0.4;
-        g.add(ring);
-      }
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2 + 0.4;
-        const x = Math.cos(a) * 12.4, z = Math.sin(a) * 12.4;
-        g.add(mesh(GEO.cyl, lam(0x3a3e48), x, 4.4, z, 0.3, 8.8, 0.3));
-        const lamp = sprite(glowTexture(), 0xdce8ff, 0.55, 5);
-        lamp.position.set(x, 9, z);
-        g.add(lamp);
-        const l = new THREE.PointLight(0xcfe0ff, 6, 20, 2);
-        l.position.set(x, 8.6, z);
-        g.add(l);
-      }
-      seatRing(g, 9.6, 24, 0x3a3a44);
-      weather(g, U, "motes", { count: 90, spread: 20, height: 12, color: 0xffe0c0 });
-    },
-    buildings: {
-      main: { name: "Center Stage", wallStyle: "open", roof: "flat", roofColor: 0x2a2436, wall: 0x4a4458,
-        floorColor: 0x3a3444, furnish: KF.stage },
-      left: { name: "Sound Booth", wall: 0x2e323c, roof: "flat", roofColor: 0x1e2028, windows: 1, floorColor: 0x2a2e38,
-        furnish: (grp, s) => { counter(grp, s, 0x2a2e38); KF.stage(grp, s); } },
-      right: { name: "Vendor Stand", wall: 0x5a4a3a, roof: "gable", roofRise: 1.1, windows: 1, floorColor: 0x3a2c1e,
-        furnish: (grp, s) => { counter(grp, s, 0x6a4a30); chairs(grp, 0.6, 1.2); } }
-    }
-  });
-}
-
-function buildMyeongdong() {
-  return kpopRoom({
-    sky: ["#0a0712", "#241832", "#0e0a18"], tex: TEX.stone("#2e2a34", "rgba(10,8,14,0.9)"), groundColor: 0xb0a8b8,
-    hemi: [0xffb0d8, 0x120c16, 0.65], sun: [0xffc8e0, 0.3, 20, 45, 20],
-    scene: (g, U) => {
-      const tiles = canvasTex(256, 256, (c, w, h) => {
-        c.fillStyle = "#d8d0c0"; c.fillRect(0, 0, w, h);
-        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-          if ((x + y) % 2 === 0) { c.fillStyle = "#b8a898"; c.fillRect(x * 32, y * 32, 32, 32); }
-        }
-      }, [8, 8]);
-      const plaza = new THREE.Mesh(GEO.circle, new THREE.MeshLambertMaterial({ map: tiles, color: 0xc8bcc8 }));
-      plaza.scale.set(9.6, 9.6, 1);
-      plaza.rotation.x = -Math.PI / 2;
-      plaza.position.y = 0.06;
-      g.add(plaza);
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const x = Math.cos(a) * 11.6, z = Math.sin(a) * 11.6;
-        g.add(mesh(GEO.box, new THREE.MeshBasicMaterial({ color: [0xff5fa0, 0x5fd8ff, 0xffd05f][i % 3], fog: false }),
-          x, 3.4, z, 1.6, 0.18, 0.18));
-        const gl = sprite(glowTexture(), [0xff5fa0, 0x5fd8ff, 0xffd05f][i % 3], 0.4, 2.6);
-        gl.position.set(x, 3.4, z);
-        g.add(gl);
-      }
-      weather(g, U, "motes", { count: 80, spread: 18, height: 9, color: 0xffd8f0 });
-    },
-    buildings: {
-      main: { name: "Soda Pop Theatre", wall: 0x4a3a52, trim: 0x2a2030, roof: "flat", roofColor: 0x2a2030, windows: 2,
-        windowGlow: 0xff9fc8, floorColor: 0x3a2c3a, innerColor: 0xffb0d8, innerPower: 12, furnish: KF.stage },
-      left: { name: "Soda Bar", wall: 0x5a3a4a, roof: "gable", roofRise: 1.2, windows: 1, floorColor: 0x3a2430,
-        furnish: (grp, s) => { counter(grp, s, 0x5a3a4a); chairs(grp, 0, 1.2); } },
-      right: { name: "Ticket Booth", wall: 0x4a4a5a, roof: "flat", roofColor: 0x2a2a36, windows: 1, floorColor: 0x3a3a46,
-        furnish: (grp, s) => { counter(grp, s, 0x4a4a5a); KF.dressing(grp, s); } }
-    }
-  });
-}
-
-function buildCheongdam() {
-  return kpopRoom({
-    sky: ["#050a16", "#102036", "#0a1020"], tex: TEX.plank(), groundColor: 0x8a9aa8, stars: 280,
-    hemi: [0x9fc0e8, 0x0a1218, 0.6], sun: [0xcfe0ff, 0.3, -30, 45, 20],
-    scene: (g, U) => {
-      waterDisc(g, 0, -22, 40, 16, 0x0e2236, 0.95);
-      for (let i = 0; i < 10; i++) {
-        g.add(mesh(GEO.box, lam(0x2a3040), 0, 0.35, -14 + i * 2.6, 12, 0.4, 2.2));
-      }
-      for (const sx of [-6, 6]) g.add(mesh(GEO.cyl, lam(0x3a4050), sx, 1.6, -2, 0.18, 3.2, 0.18));
-      // a last train, held on the rails
-      const train = new THREE.Group();
-      train.position.set(-9, 0.2, -12);
-      train.add(mesh(GEO.box, lam(0x8a95a5), 0, 1.4, 0, 4.0, 2.4, 14));
-      for (let i = 0; i < 5; i++) {
-        const w = mesh(GEO.plane, new THREE.MeshBasicMaterial({ color: 0xffe0b0, fog: false }), -2.02, 1.7, -5.2 + i * 2.6, 1.8, 0.9);
-        w.rotation.y = -Math.PI / 2;
-        train.add(w);
-      }
-      g.add(train);
-      U.push((t) => { train.position.z = -12 + Math.sin(t * 0.25) * 1.2; });
-      neonSkyline(g, 24, 38, [8, 24]);
-      weather(g, U, "motes", { count: 70, spread: 20, height: 9, color: 0xdce8ff });
-    },
-    buildings: {
-      main: { name: "Bridge Deck", wallStyle: "open", wall: 0x4a5262, roof: "flat", roofColor: 0x2a303c,
-        floorColor: 0x3a4250, furnish: (grp, s) => { KF.train(grp, s); } },
-      left: { name: "Line 7 Car", wall: 0x5a6474, roof: "flat", roofColor: 0x2a303c, windows: 2, windowGlow: 0xffe0b0,
-        floorColor: 0x3a4250, furnish: KF.train },
-      right: { name: "River Kiosk", wall: 0x4a4a42, roof: "gable", roofRise: 1.1, windows: 1, floorColor: 0x3a3a32,
-        furnish: (grp, s) => { counter(grp, s, 0x4a4a42); chairs(grp, 0.4, 1.2); } }
-    }
-  });
-}
-
-function buildTtukseom() {
-  return kpopRoom({
-    sky: ["#060d18", "#122438", "#0a1420"], tex: TEX.grass(), groundColor: 0x8aa080, stars: 320,
-    hemi: [0xa8c8e8, 0x0e1a16, 0.62], sun: [0xcfe0ff, 0.3, -30, 45, 20],
-    scene: (g, U) => {
-      waterDisc(g, 0, -20, 46, 20, 0x122a3e, 0.95);
-      reeds(g, 70, -8, -2, 6);
-      for (let i = 0; i < 12; i++) {
-        const a = Math.random() * Math.PI * 2, r = rand(14, 26);
-        if (Math.sin(a) > -0.3) tree(g, Math.cos(a) * r, Math.sin(a) * r, { leaf: 0x2c4a38, h: rand(6, 10) });
-      }
-      neonSkyline(g, 18, 40, [6, 18]);
-      bench(g, -5, 6, 0.2, 0x5a4a34);
-      bench(g, 5, 6, -0.2, 0x5a4a34);
-      weather(g, U, "motes", { count: 70, spread: 20, height: 8, color: 0xd0e8ff });
-    },
-    buildings: {
-      main: { name: "Riverside Pavilion", wallStyle: "open", wall: 0x5a4634, roof: "pagoda", roofColor: 0x241a12,
-        floorColor: 0x4a3828, furnish: (grp, s) => { cushions(grp, s); table(grp, 0, 0.5, 0.9, 0.7); teaSet(grp, 0, 1.1, 0.48); } },
-      left: { name: "Bike Hut", wall: 0x4a4a42, roof: "gable", roofRise: 1.1, windows: 1, floorColor: 0x3a3a32,
-        furnish: (grp) => { for (let i = 0; i < 3; i++) grp.add(mesh(GEO.cyl, lam(0x2a2a2a), -1.2 + i * 1.2, 0.5, 0, 0.5, 0.1, 0.5)); } },
-      right: { name: "Snack Kiosk", wall: 0x5a4a3a, roof: "flat", roofColor: 0x2a2018, windows: 1, floorColor: 0x3a2c1e,
-        furnish: (grp, s) => { counter(grp, s, 0x5a4a3a); KF.ramyeon(grp, s); } }
-    }
-  });
-}
-
-function buildNaksan() {
-  return kpopRoom({
-    sky: ["#060a14", "#141e30", "#0a0e18"], tex: TEX.stone("#2a2c30", "rgba(10,10,12,0.9)"), groundColor: 0x9a9c96, stars: 300,
-    hemi: [0xa8b8e0, 0x0c1014, 0.6], sun: [0xcdd8ff, 0.3, -20, 45, 20],
-    scene: (g, U) => {
-      for (let i = 0; i < 9; i++) {
-        const a = -1.2 + i * 0.3;
-        const x = Math.cos(a) * 13.6, z = Math.sin(a) * 13.6;
-        g.add(mesh(GEO.box, lam(0x4a4a48), x, 1.4, z, 3.4, 2.8, 1.2));
-        g.add(mesh(GEO.box, lam(0x3a3a38), x, 2.9, z, 3.8, 0.3, 1.6));
-      }
-      for (let i = 0; i < 16; i++) {
-        const a = Math.random() * Math.PI * 2, r = rand(15, 26);
-        pine(g, Math.cos(a) * r, Math.sin(a) * r, rand(7, 12));
-      }
-      neonSkyline(g, 20, 40, [6, 20]);
-      weather(g, U, "motes", { count: 70, spread: 18, height: 9, color: 0xffe0c0 });
-    },
-    buildings: {
-      main: { name: "Lookout", wallStyle: "open", wall: 0x6a6a62, roof: "pagoda", roofColor: 0x241f1a,
-        floorColor: 0x4a4a44, furnish: (grp) => { bench(grp, -1.2, 0.4, 0, 0x5a4a34); bench(grp, 1.2, 0.4, 0, 0x5a4a34); } },
-      left: { name: "Wall Guard Post", wall: 0x5a5a54, roof: "flat", roofColor: 0x2a2a28, windows: 1, floorColor: 0x3a3a36,
-        furnish: (grp, s) => { counter(grp, s, 0x4a4a44); KF.museum(grp, s); } },
-      right: { name: "Tea Shed", wall: 0x5a4634, roof: "gable", roofRise: 1.1, windows: 1, floorColor: 0x3a2c1e,
-        furnish: KF.hanok }
-    }
-  });
-}
-
-function buildBukchon() {
-  return kpopRoom({
-    sky: ["#080a12", "#181a2a", "#0c0d16"], tex: TEX.stone("#2e2a28", "rgba(10,9,8,0.9)"), groundColor: 0xb0a494, stars: 240,
-    hemi: [0xffd8b0, 0x120e0a, 0.62], sun: [0xffd0a0, 0.28, 20, 45, 20],
-    scene: (g, U) => {
-      for (let i = 0; i < 10; i++) {
-        const a = Math.random() * Math.PI * 2, r = rand(14, 24);
-        const x = Math.cos(a) * r, z = Math.sin(a) * r;
-        g.add(mesh(GEO.box, lam(0x4a3a2a), x, 1.6, z, rand(3, 5), 3.2, rand(3, 5)));
-        hanokRoof(g, x, 3.5, z, 5, 5, 0x2a2a30);
-      }
-      for (let i = 0; i < 8; i++) {
-        const l = lantern(g, -5 + i * 1.5, 5.4, 0xffc890, 2.6, 3);
-        U.push((t) => { l.halo.material.opacity = 0.4 + 0.15 * Math.sin(t * 1.8 + i); });
-      }
-      weather(g, U, "motes", { count: 60, spread: 16, height: 8, color: 0xffe0c0 });
-    },
-    buildings: {
-      main: { name: "Hanok Daecheong", wallStyle: "open", wall: 0x6a5238, roof: "pagoda", roofColor: 0x2a2a30,
-        floorColor: 0x6a5238, furnish: KF.hanok },
-      left: { name: "Paper Room", wall: 0x7a6248, roof: "gable", roofRise: 1.2, windows: 1, windowGlow: 0xffd8a0,
-        floorColor: 0x5a4630, furnish: (grp, s) => { KF.hanok(grp, s); rug(grp, 0, 0.6, 3.4, 2.2, 0x8a7a5a); } },
-      right: { name: "Moon Gate", wallStyle: "open", wall: 0x5a4634, roof: "flat", roofColor: 0x2a2a30,
-        floorColor: 0x4a3828, furnish: (grp) => { grp.add(mesh(new THREE.TorusGeometry(1.1, 0.14, 6, 20), lam(0x8a8a80), 0, 1.4, -1.2)); } }
-    }
-  });
-}
-
-function buildCoex() {
-  return kpopRoom({
-    sky: ["#05070f", "#101a30", "#080b14"], tex: TEX.stone("#26262e", "rgba(9,9,12,0.9)"), groundColor: 0x9aa0ac, stars: 200,
-    hemi: [0x9fc8e8, 0x0a0c14, 0.6], sun: [0xcdd8ff, 0.3, -20, 45, 20],
-    scene: (g, U) => {
-      waveScreen(g, U, 0, -13, 18, 7);
-      neonSkyline(g, 26, 32, [10, 30]);
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        g.add(mesh(GEO.box, lam(0x2a2e36), Math.cos(a) * 10.8, 0.4, Math.sin(a) * 10.8, 1.4, 0.8, 1.4));
-      }
-      weather(g, U, "motes", { count: 70, spread: 18, height: 9, color: 0xa8d8ff });
-    },
-    buildings: {
-      main: { name: "Wave Hall", wallStyle: "glass", wall: 0x4a5260, roof: "flat", roofColor: 0x2a2e38, glassTint: 0x8fc8f0,
-        windows: 0, floorColor: 0x3a3e48, furnish: KF.lounge },
-      left: { name: "Media Kiosk", wall: 0x3a3e48, roof: "flat", roofColor: 0x22262e, windows: 1, floorColor: 0x2e323c,
-        furnish: (grp, s) => { counter(grp, s, 0x3a3e48); KF.metro(grp, s); } },
-      right: { name: "Fan Stage", wallStyle: "open", wall: 0x4a4458, roof: "none", roofColor: 0x2a2436, floorColor: 0x3a3444,
-        furnish: KF.stage }
-    }
-  });
-}
-
-function buildBathhouse() {
-  return kpopRoom({
-    sky: ["#0a0c12", "#1a2030", "#0e1218"], tex: TEX.stone("#2a3038", "rgba(8,10,12,0.9)"), groundColor: 0xa8b0b8,
-    hemi: [0xffd8b0, 0x0e1214, 0.6], sun: [0xffd0a0, 0.24, 20, 45, 20],
-    scene: (g, U) => {
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        g.add(mesh(GEO.cyl, lam(0x5a6068), Math.cos(a) * 12.6, 0.5, Math.sin(a) * 12.6, 1.6, 1.0, 1.6));
-      }
-      const st = steam(g, 0, 0, 20, 5.4, 4.4, 0xe8f2f8);
-      U.push(st);
-      weather(g, U, "motes", { count: 50, spread: 16, height: 7, color: 0xe8f4ff });
-    },
-    buildings: {
-      main: { name: "Hot Pool", wall: 0x5a6068, roof: "flat", roofColor: 0x2a3038, windows: 1, windowGlow: 0xffe0b0,
-        floorColor: 0x4a5058, furnish: KF.bath },
-      left: { name: "Sweat Room", wall: 0x4a4038, roof: "flat", roofColor: 0x2a2420, windows: 0, floorColor: 0x3a3228,
-        furnish: (grp, s) => { grp.add(mesh(GEO.box, lam(0x5a4a3a), 0, 0.35, 0, s.w - 1.6, 0.7, s.d - 1.6)); for (let i = 0; i < 4; i++) grp.add(mesh(GEO.box, lam(0x8a7a6a), -1.4 + i * 1.0, 0.5, 1.2, 0.4, 0.2, 0.4)); } },
-      right: { name: "Cold Tub", wall: 0x5a6470, roof: "flat", roofColor: 0x2a3038, windows: 1, floorColor: 0x4a5058,
-        furnish: KF.bath }
-    }
-  });
-}
-
-function buildHerbal() {
-  return kpopRoom({
-    sky: ["#0a0806", "#1c1610", "#0c0a08"], tex: TEX.wood(), groundColor: 0xb0a088,
-    hemi: [0xffd8b0, 0x120e0a, 0.6], sun: [0xffd0a0, 0.24, 20, 45, 20],
-    scene: (g, U) => {
-      for (let i = 0; i < 8; i++) {
-        const x = -6 + i * 1.7;
-        g.add(mesh(GEO.cyl, lam(0x3a3028), x, 2.0, 9.4, 0.06, 4.0, 0.06));
-        for (let k = 0; k < 3; k++) {
-          const b = mesh(GEO.cone, lam([0x6a7a4a, 0x8a6a3a, 0x5a6a4a][k]), x, 3.4 - k * 0.4, 9.4, 0.16, 0.5, 0.16);
-          g.add(b);
-        }
-      }
-      for (let i = 0; i < 5; i++) {
-        const l = lantern(g, -5 + i * 2.6, 6.2, 0xffc890, 2.6, 3);
-        U.push((t) => { l.halo.material.opacity = 0.4 + 0.12 * Math.sin(t * 1.8 + i); });
-      }
-      weather(g, U, "motes", { count: 50, spread: 14, height: 7, color: 0xffe0b0 });
-    },
-    buildings: {
-      main: { name: "Herbal Hall", wall: 0x6a5238, roof: "gable", roofRise: 1.4, windows: 2, windowGlow: 0xffd8a0,
-        floorTex: TEX.wood(), floorColor: 0xc0a080, furnish: KF.clinic },
-      left: { name: "Drawer Wall", wall: 0x5a4630, roof: "flat", roofColor: 0x2a1e16, windows: 0, floorColor: 0x3a2c1e,
-        furnish: KF.clinic },
-      right: { name: "Kettle Room", wall: 0x5a4a34, roof: "gable", roofRise: 1.1, windows: 1, floorColor: 0x3a2c1e,
-        furnish: (grp, s) => { counter(grp, s, 0x5a4028); table(grp, 0.4, 1.2, 0.7); } }
-    }
-  });
-}
-
-function buildAwards() {
-  return kpopRoom({
-    sky: ["#08060c", "#1a1224", "#0a080e"], tex: TEX.stone("#2e2430", "rgba(10,8,12,0.9)"), groundColor: 0xb8a8b8,
-    hemi: [0xffc8d8, 0x120c14, 0.62], sun: [0xffd0e0, 0.28, 20, 45, 20],
-    scene: (g, U) => {
-      const carpet = mesh(GEO.plane, lam(0x7a1a28), 0, 0.07, 4.0, 3.0, 16);
-      carpet.rotation.x = -Math.PI / 2;
-      g.add(carpet);
-      for (let i = 0; i < 10; i++) {
-        const a = Math.PI * 0.15 + (i / 9) * Math.PI * 0.7;
-        g.add(mesh(GEO.box, lam(0x3a2430), Math.cos(a) * 12.4, 0.7, Math.sin(a) * 12.4, 2.2, 1.2, 0.8));
-      }
-      for (let i = 0; i < 6; i++) {
-        const sp = sprite(glowTexture(), 0xffe0b0, 0.4, 3.4);
-        sp.position.set(-6 + i * 2.4, 6.6, -6);
-        g.add(sp);
-        const l = new THREE.PointLight(0xffd8a0, 6, 16, 2);
-        l.position.set(-6 + i * 2.4, 6.0, -6);
-        g.add(l);
-      }
-      weather(g, U, "motes", { count: 60, spread: 16, height: 9, color: 0xffe8c0 });
-    },
-    buildings: {
-      main: { name: "Grand Hall", w: 7.0, d: 6.0, h: 5.6, wall: 0x4a3240, trim: 0x2a1c26, roof: "gable", roofRise: 2.2,
-        windows: 2, windowGlow: 0xffd8a0, floorColor: 0x3a2430, innerColor: 0xffc8a0, innerPower: 14, furnish: KF.stage },
-      left: { name: "Podium Room", wall: 0x4a3450, roof: "flat", roofColor: 0x2a1c26, windows: 1, floorColor: 0x3a2430,
-        furnish: (grp, s) => { grp.add(mesh(GEO.cyl, lam(0x8a7448), 0, 0.7, -0.4, 0.5, 1.4, 0.5)); KF.stage(grp, s); } },
-      right: { name: "Press Lounge", wall: 0x3a3244, roof: "flat", roofColor: 0x221c2a, windows: 1, floorColor: 0x2e2836,
-        furnish: KF.lounge }
-    }
-  });
-}
-
-function buildBackstage() {
-  return kpopRoom({
-    sky: ["#0a080e", "#221824", "#100c14"], tex: TEX.wood(), groundColor: 0xb0a090,
-    hemi: [0xffd8b0, 0x120e12, 0.62], sun: [0xffd0a0, 0.24, 20, 40, 20],
-    scene: (g, U) => {
-      for (let i = 0; i < 6; i++) {
-        const x = -6 + i * 2.4;
-        const b = sprite(glowTexture(), 0xffe6b0, 0.8, 0.5);
-        b.position.set(x, 2.2, 10.4);
-        g.add(b);
-      }
-      for (let i = 0; i < 4; i++) {
-        g.add(mesh(GEO.box, lam(0x4a3a3a), -6 + i * 4, 0.6, 10.0, 1.6, 1.2, 0.6));
-      }
-      weather(g, U, "motes", { count: 40, spread: 12, height: 6, color: 0xffe6c0 });
-    },
-    buildings: {
-      main: { name: "Star Dressing Room", wall: 0x5a4048, roof: "flat", roofColor: 0x2a2026, windows: 1, windowGlow: 0xffd8a0,
-        floorTex: TEX.wood(), floorColor: 0xc0a080, innerColor: 0xffd0b0, innerPower: 14, furnish: KF.dressing },
-      left: { name: "Costume Rail", wall: 0x4a3a44, roof: "flat", roofColor: 0x2a2026, windows: 0, floorColor: 0x3a2c34,
-        furnish: (grp, s) => { KF.dressing(grp, s); for (let i = 0; i < 6; i++) grp.add(mesh(GEO.box, lam([0xf0c0d0, 0xc0d8f0, 0xe8e0c0][i % 3]), -1.8 + i * 0.6, 1.6, 1.6, 0.2, 1.2, 0.1)); } },
-      right: { name: "Make-up Table", wall: 0x5a4a4a, roof: "flat", roofColor: 0x2a2026, windows: 1, floorColor: 0x3a3030,
-        furnish: KF.dressing }
-    }
-  });
-}
-
-function buildJet() {
-  return kpopRoom({
-    sky: ["#070c1a", "#16284a", "#0a1424"], tex: TEX.plank(), groundColor: 0x9aa8b8, stars: 400,
-    hemi: [0xbfd4f0, 0x0a1018, 0.7], sun: [0xdce8ff, 0.35, -20, 50, 20],
-    scene: (g, U) => {
-      const clouds = [];
-      for (let i = 0; i < 14; i++) {
-        const c = sprite(cloudTexture(), 0xeaf2ff, 0.2, rand(8, 16), false);
-        c.position.set(rand(-30, 30), rand(-6, 2), rand(-30, 10));
-        g.add(c); clouds.push(c);
-      }
-      U.push((t, dt) => { for (const c of clouds) { c.position.x += dt * 0.6; if (c.position.x > 34) c.position.x = -34; } });
-      const moon = sprite(glowTexture(), 0xdfe8ff, 0.6, 12);
-      moon.position.set(16, 18, -28);
-      g.add(moon);
-      weather(g, U, "motes", { count: 50, spread: 16, height: 8, color: 0xdce8ff });
-    },
-    buildings: {
-      main: { name: "Cabin Lounge", wall: 0x5a6272, roof: "flat", roofColor: 0x2a303c, windows: 2, windowGlow: 0xbfd8ff,
-        floorColor: 0x3a4050, innerColor: 0xbfd4ff, innerPower: 12, furnish: KF.cabin },
-      left: { name: "Galley", wall: 0x4a5262, roof: "flat", roofColor: 0x2a303c, windows: 1, floorColor: 0x3a4050,
-        furnish: (grp, s) => { counter(grp, s, 0x4a5262); table(grp, 0.4, 1.2, 0.6); } },
-      right: { name: "Sky Window", wallStyle: "glass", wall: 0x5a6272, roof: "glass", roofRise: 1.2, frame: 0x3a4048,
-        glassTint: 0xbfe0ff, windows: 0, floorColor: 0x3a4050, furnish: KF.cabin }
-    }
-  });
-}
-
-function buildHonmoon() {
-  return kpopRoom({
-    sky: ["#0a0812", "#1e1830", "#100c18"], tex: TEX.stone("#2e2838", "rgba(10,8,14,0.9)"), groundColor: 0xc0b0c0, stars: 300,
-    hemi: [0xffd8a0, 0x100c14, 0.65], sun: [0xffe0b0, 0.3, 20, 45, 20],
-    scene: (g, U) => {
-      archGate(g, 0, -3.4, 0xffd27a, 5.6);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        const sl = stoneLantern(g, Math.cos(a) * 10.6, Math.sin(a) * 10.6, 0xffd8a0);
-        U.push((t) => { sl.flame.material.opacity = 0.5 + 0.3 * Math.sin(t * 2 + i); });
-      }
-      weather(g, U, "petals", { count: 260, color: 0xffe0a0 });
-      weather(g, U, "motes", { count: 80, spread: 18, height: 10, color: 0xffe8b0 });
-    },
-    buildings: {
-      main: { name: "Shrine Hall", w: 6.4, d: 5.6, h: 5.0, wallStyle: "open", wall: 0x6a5430, roof: "pagoda", roofColor: 0x2a2418,
-        floorColor: 0x4a3a22, innerColor: 0xffe0a0, innerPower: 14, furnish: KF.shrine },
-      left: { name: "Light Chamber", wall: 0x5a4a2a, roof: "flat", roofColor: 0x2a2418, windows: 1, floorColor: 0x3a2c18,
-        furnish: KF.shrine },
-      right: { name: "Keeper's Alcove", wall: 0x6a5a38, roof: "gable", roofRise: 1.2, windows: 1, floorColor: 0x4a3a22,
-        furnish: KF.hanok }
-    }
-  });
-}
-
-function buildGwima() {
-  return kpopRoom({
-    sky: ["#0a0410", "#2a0a24", "#12040e"], tex: TEX.stone("#2a1a26", "rgba(12,6,10,0.9)"), groundColor: 0xa07080,
-    hemi: [0xd860a0, 0x14040e, 0.6], sun: [0xff7ab0, 0.25, -20, 40, 20],
-    scene: (g, U) => {
-      crystals(g, U, 16, 0xd8306a);
-      crystals(g, U, 8, 0x8a4ad8);
-      const fog2 = [];
-      for (let i = 0; i < 8; i++) {
-        const m = sprite(cloudTexture(), 0x8a2a5a, 0.12, rand(10, 18), false);
-        m.position.set(rand(-16, 16), rand(0.5, 4), rand(-16, 16));
-        g.add(m); fog2.push(m);
-      }
-      U.push((t, dt) => { for (const m of fog2) { m.position.x += dt * 0.4; if (m.position.x > 20) m.position.x = -20; } });
-      weather(g, U, "embers", { count: 70, color: 0xff6a9a });
-    },
-    buildings: {
-      main: { name: "Crimson Hall", w: 6.8, d: 5.8, h: 5.2, wall: 0x3a1a2a, trim: 0x220e18, roof: "pagoda", roofColor: 0x1a0812,
-        windows: 2, windowGlow: 0xff6a9a, floorColor: 0x2a0e1a, innerColor: 0xff5a90, innerPower: 14, furnish: KF.crystal },
-      left: { name: "Crystal Vault", wall: 0x2e1422, roof: "flat", roofColor: 0x1a0812, windows: 1, floorColor: 0x240c16,
-        furnish: KF.crystal },
-      right: { name: "Ember Gate", wallStyle: "open", wall: 0x3a1a2a, roof: "none", roofColor: 0x1a0812, floorColor: 0x2a0e1a,
-        furnish: (grp, s) => { KF.crystal(grp, s); } }
-    }
-  });
-}
-
-function buildRamyeon() {
-  return kpopRoom({
-    sky: ["#0a0810", "#1e1828", "#0e0c14"], tex: TEX.stone("#2a2622", "rgba(10,9,8,0.9)"), groundColor: 0xa89a88,
-    hemi: [0xffd8b0, 0x120e0a, 0.62], sun: [0xffd0a0, 0.24, 20, 45, 20],
-    scene: (g, U) => {
-      for (let i = 0; i < 4; i++) {
-        const t2 = streetTent(g, -7.2 + i * 4.8, 9.6, i % 2 ? 0xd85a3a : 0xd8a03a);
-        U.push((t) => { t2.light.intensity = 4 + 1.4 * Math.sin(t * 2 + i); });
-      }
-      neonSkyline(g, 22, 36, [8, 24]);
-      const st = steam(g, 0, 6, 12, 6.0, 3.0, 0xe8eef4);
-      U.push(st);
-      weather(g, U, "motes", { count: 60, spread: 16, height: 8, color: 0xffe0b0 });
-    },
-    buildings: {
-      main: { name: "Ramyeon Tent", wallStyle: "open", wall: 0x5a3f2c, roof: "flat", roofColor: 0x8a3a2a,
-        floorColor: 0x4a3222, innerColor: 0xffb070, innerPower: 13, furnish: KF.ramyeon },
-      left: { name: "Skewer Stand", wall: 0x4a3a2a, roof: "gable", roofRise: 1.1, windows: 1, floorColor: 0x3a2c1e,
-        furnish: (grp, s) => { KF.ramyeon(grp, s); } },
-      right: { name: "Soda Fridge", wall: 0x5a4a4a, roof: "flat", roofColor: 0x2a2222, windows: 1, floorColor: 0x3a3030,
-        furnish: (grp, s) => { counter(grp, s, 0x5a4a4a); for (let i = 0; i < 3; i++) grp.add(mesh(GEO.box, lam(0x8ac8e8), -1.2 + i * 0.8, 1.5, -s.d / 2 + 1.2, 0.4, 0.9, 0.3)); } }
-    }
-  });
-}
-
-function buildMetro() {
-  return kpopRoom({
-    sky: ["#05070e", "#101a2a", "#080c14"], tex: TEX.stone("#242832", "rgba(8,9,12,0.9)"), groundColor: 0x9aa2b0,
-    hemi: [0x9fd0f0, 0x0a0c12, 0.6], sun: [0xcdd8ff, 0.3, -20, 45, 20],
-    scene: (g, U) => {
-      for (let i = 0; i < 8; i++) {
-        const x = -8 + i * 2.3;
-        g.add(mesh(GEO.cyl, lam(0x4a5058), x, 2.0, 9.0, 0.5, 4.0, 0.5));
-        g.add(mesh(GEO.box, new THREE.MeshBasicMaterial({ color: 0x6fd8ff, fog: false }), x, 3.9, 9.0, 1.4, 0.1, 0.1));
-      }
-      g.add(mesh(GEO.box, lam(0x3a3030), 0, 0.3, 10.4, 20, 0.6, 0.6));
-      for (let i = 0; i < 5; i++) {
-        const sign = mesh(GEO.plane, new THREE.MeshBasicMaterial({ color: [0xff5f7a, 0x5fd8ff, 0xffd05f][i % 3], fog: false }), -6 + i * 3, 3.2, 9.9, 1.6, 0.4);
-        g.add(sign);
-      }
-      weather(g, U, "motes", { count: 50, spread: 14, height: 7, color: 0xa8d8ff });
-    },
-    buildings: {
-      main: { name: "Platform Hall", wall: 0x4a5058, roof: "flat", roofColor: 0x2a2e36, windows: 1, windowGlow: 0x9fd8ff,
-        floorColor: 0x3a4048, innerColor: 0x9fd8ff, innerPower: 12, furnish: KF.metro },
-      left: { name: "Fare Gate", wall: 0x3a4048, roof: "flat", roofColor: 0x22262e, windows: 0, floorColor: 0x2e323a,
-        furnish: KF.metro },
-      right: { name: "Convenience Store", wall: 0x4a4a52, roof: "flat", roofColor: 0x2a2a32, windows: 1, floorColor: 0x3a3a42,
-        furnish: (grp, s) => { counter(grp, s, 0x4a4a52); for (let i = 0; i < 4; i++) grp.add(mesh(GEO.box, lam(0xd8d8d0), -1.6 + i * 1.0, 1.4, -s.d / 2 + 1.0, 0.7, 1.4, 0.3)); } }
-    }
-  });
-}
-
-function buildMuseum() {
-  return kpopRoom({
-    sky: ["#080a12", "#182034", "#0a0e18"], tex: TEX.stone("#2a2c34", "rgba(10,10,12,0.9)"), groundColor: 0xa8a89c, stars: 260,
-    hemi: [0xffd8b0, 0x0e1014, 0.6], sun: [0xffd8b0, 0.28, 20, 45, 20],
-    scene: (g, U) => {
-      for (let i = 0; i < 6; i++) {
-        g.add(mesh(GEO.box, lam(0x8a8478), 0, 0.2 + i * 0.28, 8.4 + i * 0.9, 8 - i * 0.4, 0.28, 0.9));
-      }
-      for (let i = 0; i < 8; i++) {
-        const x = -8 + i * 2.3;
-        g.add(mesh(GEO.cyl, lam(0x8a8478), x, 2.4, -1.0, 0.4, 4.8, 0.4));
-        g.add(mesh(GEO.box, lam(0x8a8478), x, 4.85, -1.0, 1.1, 0.2, 1.1));
-      }
-      neonSkyline(g, 20, 40, [6, 22]);
-      weather(g, U, "motes", { count: 60, spread: 16, height: 9, color: 0xffe8c8 });
-    },
-    buildings: {
-      main: { name: "Stone Gallery", w: 6.8, d: 5.8, h: 5.2, wall: 0x8a8478, trim: 0x5a5448, roof: "flat", roofColor: 0x3a3630,
-        windows: 1, floorColor: 0x5a5448, innerColor: 0xffd8b0, innerPower: 12, furnish: KF.museum },
-      left: { name: "Column Hall", wallStyle: "open", wall: 0x8a8478, roof: "flat", roofColor: 0x3a3630, floorColor: 0x5a5448,
-        furnish: KF.museum },
-      right: { name: "Museum Shop", wall: 0x6a6458, roof: "flat", roofColor: 0x3a3630, windows: 1, floorColor: 0x4a4438,
-        furnish: (grp, s) => { counter(grp, s, 0x6a6458); KF.museum(grp, s); } }
-    }
-  });
-}
-
-function buildNamsan() {
-  return kpopRoom({
-    sky: ["#05070f", "#131c30", "#0a0e18"], tex: TEX.grass(), groundColor: 0x8a9a86, stars: 420,
-    hemi: [0xa8c0e8, 0x0a0e12, 0.62], sun: [0xcdd8ff, 0.3, -20, 45, 20],
-    scene: (g, U) => {
-      seatRing(g, 11.4, 26, 0x2a2430);
-      g.add(mesh(GEO.cyl, lam(0x2a2436), 0, 0.25, -4.0, 4.4, 0.5, 3.4));
-      for (let i = 0; i < 5; i++) {
-        const sp = sprite(glowTexture(), [0xffb0d0, 0x9fd8ff, 0xffe0a0][i % 3], 0.45, 3.0);
-        sp.position.set(-5 + i * 2.5, 5.4, -8.0);
-        g.add(sp);
-      }
-      neonSkyline(g, 26, 38, [6, 20]);
-      for (let i = 0; i < 14; i++) {
-        const a = Math.random() * Math.PI * 2, r = rand(15, 26);
-        pine(g, Math.cos(a) * r, Math.sin(a) * r, rand(6, 11));
-      }
-      weather(g, U, "motes", { count: 90, spread: 20, height: 10, color: 0xffe8c8 });
-    },
-    buildings: {
-      main: { name: "Finale Stage", w: 7.2, d: 6.0, h: 5.0, wallStyle: "open", wall: 0x4a3a52, roof: "pagoda", roofColor: 0x2a1c26,
-        floorColor: 0x3a2c3a, innerColor: 0xffc8e0, innerPower: 14, furnish: KF.stage },
-      left: { name: "Backstage Tent", wall: 0x5a3a44, roof: "gable", roofRise: 1.4, windows: 1, floorColor: 0x3a2430,
-        furnish: KF.dressing },
-      right: { name: "Booth Row", wall: 0x4a4a52, roof: "flat", roofColor: 0x2a2a32, windows: 1, floorColor: 0x3a3a42,
-        furnish: (grp, s) => { counter(grp, s, 0x4a4a52); chairs(grp, 0.4, 1.2); } }
-    }
-  });
-}
-
-const KPOP_BUILDERS = {
-  penthouse: buildPenthouse, nseoultower: buildNSeoulTower, jamsil: buildJamsil,
-  myeongdong: buildMyeongdong, cheongdam: buildCheongdam, ttukseom: buildTtukseom,
-  naksan: buildNaksan, bukchon: buildBukchon, coex: buildCoex, bathhouse: buildBathhouse,
-  herbal: buildHerbal, awards: buildAwards, backstage: buildBackstage, jet: buildJet,
-  honmoon: buildHonmoon, gwima: buildGwima, ramyeon: buildRamyeon, metro: buildMetro,
-  museum: buildMuseum, namsan: buildNamsan
-};
-
-Object.assign(BUILDERS, KPOP_BUILDERS);

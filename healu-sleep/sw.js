@@ -1,5 +1,5 @@
 /* Healu Sleep service worker — keeps the shell and played audio on the device. */
-const VERSION = "healu-v7";
+const VERSION = "healu-v8";
 const SHELL = [
   "./",
   "index.html",
@@ -16,6 +16,8 @@ const SHELL = [
   "props.js",
   "spaces.js",
   "space3d.js",
+  "landmarks.js",
+  "sleepspots.js",
   "vendor/three.module.min.js",
   "manifest.webmanifest",
   "privacy.html",

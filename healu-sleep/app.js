@@ -1,6 +1,6 @@
 /* Healu Sleep — home screen, seamless audio engine, rooms, chat and shop. */
 
-import { SPACE_ORDER, SPACE_META, FAMILY } from "./meta.js";
+import { SPACE_ORDER, SPACE_META } from "./meta.js";
 import { ownerStats, initOwner, openOwner } from "./admin.js";
 import { CATEGORIES, ALL_ITEMS, ITEM_BY_ID, ownedSkus, markOwned, ownsItem, loadEquip, saveEquip, startPurchase, hasBillingBridge, PLAY_URL } from "./shop.js";
 import { loadPoints, savePoints, recordNight, recordPurchase, resetPoints, dayKey } from "./points.js";
@@ -36,29 +36,7 @@ const LOOK = {
   cliff: { sky: ["#061018", "#1a3048", "#0a1824"], glow: "#8FD8E0", sil: "mountains" },
   rooftop: { sky: ["#070910", "#1a1c2e", "#0a0a12"], glow: "#FFC8A0", sil: "city" },
   cherry: { sky: ["#0d0a18", "#2a2036", "#140f1c"], glow: "#FFB8D0", sil: "trees" },
-  cafe: { sky: ["#0a0a12", "#1c2230", "#0e1218"], glow: "#E8B080", sil: "city" },
-
-  /* K-Pop Demon Hunters */
-  penthouse: { sky: ["#05070f", "#0e1730", "#0a0d18"], glow: "#9FC4E8", sil: "city" },
-  nseoultower: { sky: ["#060a16", "#14203a", "#0a1020"], glow: "#CDE0FF", sil: "mountains" },
-  jamsil: { sky: ["#05060f", "#101a34", "#080a14"], glow: "#CDD8FF", sil: "city" },
-  myeongdong: { sky: ["#0a0712", "#241832", "#0e0a18"], glow: "#FF5FA0", sil: "city" },
-  cheongdam: { sky: ["#050a16", "#102036", "#0a1020"], glow: "#8FC8E8", sil: "city" },
-  ttukseom: { sky: ["#060d18", "#122438", "#0a1420"], glow: "#8FC8E8", sil: "city" },
-  naksan: { sky: ["#060a14", "#141e30", "#0a0e18"], glow: "#CDD8FF", sil: "city" },
-  bukchon: { sky: ["#080a12", "#181a2a", "#0c0d16"], glow: "#FFC890", sil: "trees" },
-  coex: { sky: ["#05070f", "#101a30", "#080b14"], glow: "#6FD8FF", sil: "city" },
-  bathhouse: { sky: ["#0a0c12", "#1a2030", "#0e1218"], glow: "#FFD8B0", sil: "city" },
-  herbal: { sky: ["#0a0806", "#1c1610", "#0c0a08"], glow: "#FFC890", sil: "trees" },
-  awards: { sky: ["#08060c", "#1a1224", "#0a080e"], glow: "#FFC8D8", sil: "arches" },
-  backstage: { sky: ["#0a080e", "#221824", "#100c14"], glow: "#FFE6B0", sil: "arches" },
-  jet: { sky: ["#070c1a", "#16284a", "#0a1424"], glow: "#DCE8FF", sil: "mountains" },
-  honmoon: { sky: ["#0a0812", "#1e1830", "#100c18"], glow: "#FFD27A", sil: "arches" },
-  gwima: { sky: ["#0a0410", "#2a0a24", "#12040e"], glow: "#D8306A", sil: "mountains" },
-  ramyeon: { sky: ["#0a0810", "#1e1828", "#0e0c14"], glow: "#FFD0A0", sil: "city" },
-  metro: { sky: ["#05070e", "#101a2a", "#080c14"], glow: "#6FD8FF", sil: "city" },
-  museum: { sky: ["#080a12", "#182034", "#0a0e18"], glow: "#FFD8B0", sil: "city" },
-  namsan: { sky: ["#05070f", "#131c30", "#0a0e18"], glow: "#FFB0D0", sil: "city" }
+  cafe: { sky: ["#0a0a12", "#1c2230", "#0e1218"], glow: "#E8B080", sil: "city" }
 };
 
 /* ------------------------------------------------------------ the slow backdrop */
@@ -287,18 +265,11 @@ function seamless(ctx, buffer, fadeSec) {
   return { buffer: out, seam, rms, peak, seconds: L / sr };
 }
 
-/* The twenty Seoul places borrow the sound of the healing room that matches
-   their mood, so the app keeps its sixty loops instead of a hundred and twenty. */
-function audioFor(spaceId) {
-  const meta = SPACE_META[spaceId];
-  return (meta && meta.audio) || spaceId;
-}
-
 async function loadSpaceBuffers(spaceId) {
   if (audio.buffers.has(spaceId)) return audio.buffers.get(spaceId);
   if (audio.loadingSpace === spaceId && audio.loading) return audio.loading;
   const ctx = ensureCtx();
-  const src = audioFor(spaceId);
+  const src = spaceId;
   const job = (async () => {
     const result = {};
     for (const stem of STEMS) {
@@ -513,16 +484,7 @@ function setNowLabel(text) { $("#now-label").textContent = text; }
 function buildRail() {
   const rail = $("#space-rail");
   rail.innerHTML = "";
-  let family = null;
   SPACE_ORDER.forEach((id) => {
-    const fam = (SPACE_META[id] && SPACE_META[id].family) || "healing";
-    if (fam !== family) {
-      family = fam;
-      const label = document.createElement("span");
-      label.className = "rail-label";
-      label.textContent = fam === "kpop" ? "K-Pop Demon Hunters" : "Healing Sleep";
-      rail.appendChild(label);
-    }
     const meta = SPACE_META[id];
     const b = document.createElement("button");
     b.className = "space-btn";
@@ -922,7 +884,7 @@ async function ensureSpace3D() {
       btn.hidden = !id;
       btn.dataset.peer = id || "";
     },
-    onMove: (x, z, ry) => { if (net) net.setPose(x, z, ry); },
+    onMove: (x, z, ry, sleeping) => { if (net) net.setPose(x, z, ry, sleeping); },
     onInsideChange: (inside) => { document.body.classList.toggle("inside", inside); }
   });
   space3d.nick = state.profile.nick;
@@ -978,7 +940,7 @@ class NetRoomProxy {
     if (this.inner) return this.inner;
     const mod = await import("./net.js");
     this.inner = new mod.RoomNet({
-      onPeer: (p) => space3d && space3d.movePeer(p.id, p.x, p.z, p.ry, p.nick, p.outfit, { animal: p.animal, gender: p.gender }, p.halo),
+      onPeer: (p) => space3d && space3d.movePeer(p.id, p.x, p.z, p.ry, p.nick, p.outfit, { animal: p.animal, gender: p.gender }, p.halo, p.sleeping),
       onLeave: (id) => space3d && space3d.removePeer(id),
       onChat: ({ id, nick, text }) => {
         addChat(nick, text, false);
@@ -1043,7 +1005,9 @@ function refreshRoomHud() {
   $("#room3d-name").textContent = meta.name;
   $("#room3d-hz").textContent = meta.sub;
   $("#room3d-nick").textContent = state.profile.nick;
-  $("#room3d-hint").textContent = "Tap the ground to walk · drag to look · touch a pillar, a guide or a shopkeeper";
+  $("#room3d-hint").textContent = meta.place
+    ? `Tap the ground to walk · drag to look · ${meta.place} stands in this room`
+    : "Tap the ground to walk · drag to look · touch a pillar, a guide or a shopkeeper";
   setOnline(net && net.inner ? net.inner.online : 1);
 }
 
@@ -1099,22 +1063,21 @@ function openKeeper(building) {
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
 }
 
-/* ------------------------------------------------------------ map */
-let mapFamily = "healing";
-
+/* ------------------------------------------------------------ map
+   One list of the twenty places, each with the K-Pop Demon Hunters landmark
+   that lives inside it. The dialog is looked up inside the renderer itself:
+   the card handler used to close a `dlg` that only existed in openMap(). */
 function openMap() {
   const dlg = $("#map-dialog");
-  mapFamily = (SPACE_META[state.spaceId] && SPACE_META[state.spaceId].family) || "healing";
-  $$("#map-tabs .tab").forEach((t) => t.classList.toggle("on", t.dataset.family === mapFamily));
   renderMapGrid();
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
 }
 
 function renderMapGrid() {
   const grid = $("#map-grid");
+  const dlg = $("#map-dialog");
   grid.innerHTML = "";
-  const ids = FAMILY[mapFamily] || FAMILY.healing;
-  ids.forEach((id) => {
+  SPACE_ORDER.forEach((id) => {
     const i = SPACE_ORDER.indexOf(id);
     const meta = SPACE_META[id];
     const look = LOOK[id];
@@ -1125,7 +1088,8 @@ function renderMapGrid() {
     b.style.setProperty("--c1", look.sky[1]);
     b.style.setProperty("--c2", look.glow);
     b.innerHTML = `<span class="map-art"></span><span class="map-num">${String(i + 1).padStart(2, "0")}</span>
-      <span class="map-name">${meta.name}</span><span class="map-hz">${meta.hz}</span>`;
+      <span class="map-name">${meta.name}</span><span class="map-hz">${meta.hz}</span>` +
+      (meta.place ? `<span class="map-place">${meta.place}</span>` : "");
     b.addEventListener("click", () => {
       dlg.close();
       if (state.inRoom) travelTo(id);
@@ -1329,11 +1293,6 @@ function bindUI() {
   $$("#shop-tabs .tab").forEach((t) => t.addEventListener("click", () => setShopTab(t.dataset.tab)));
   $("#play-close").addEventListener("click", () => $("#play-dialog").close());
   $("#map-close").addEventListener("click", () => $("#map-dialog").close());
-  $$("#map-tabs .tab").forEach((t) => t.addEventListener("click", () => {
-    mapFamily = t.dataset.family;
-    $$("#map-tabs .tab").forEach((x) => x.classList.toggle("on", x === t));
-    renderMapGrid();
-  }));
   $("#guide-close").addEventListener("click", () => $("#guide-dialog").close());
   $("#keeper-close").addEventListener("click", () => $("#keeper-dialog").close());
 

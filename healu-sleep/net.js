@@ -308,7 +308,8 @@ export class RoomNet {
     this.lastHello = now;
     this.broadcast({
       t: "h", n: this.nick, x: +this.pose.x.toFixed(2), z: +this.pose.z.toFixed(2), r: +this.pose.ry.toFixed(2),
-      an: this.profile.animal, ge: this.profile.gender, o: this.outfit, hs: this.halo
+      an: this.profile.animal, ge: this.profile.gender, o: this.outfit, hs: this.halo,
+      sl: this.pose.sleeping ? 1 : 0
     });
   }
 
@@ -320,8 +321,9 @@ export class RoomNet {
     for (const p of this.peers.values()) this.h.onPeer && this.h.onPeer(p);
   }
 
-  setPose(x, z, ry) {
+  setPose(x, z, ry, sleeping) {
     this.pose.x = x; this.pose.z = z; this.pose.ry = ry;
+    if (typeof sleeping === "boolean") this.pose.sleeping = sleeping;
   }
 
   tick() {
@@ -332,11 +334,12 @@ export class RoomNet {
     const gap = dense ? 420 : POSE_MS;
     const moved = Math.abs(this.pose.x - this.lastPose.x) > 0.03 ||
                   Math.abs(this.pose.z - this.lastPose.z) > 0.03 ||
-                  Math.abs(this.pose.ry - this.lastPose.ry) > 0.05;
+                  Math.abs(this.pose.ry - this.lastPose.ry) > 0.05 ||
+                  this.pose.sleeping !== this.lastPose.sleeping;
     if (moved && now - this.lastPoseSent > gap) {
       this.lastPoseSent = now;
       this.lastPose = { ...this.pose };
-      this.broadcast({ t: "p", x: +this.pose.x.toFixed(2), z: +this.pose.z.toFixed(2), r: +this.pose.ry.toFixed(2), an: this.profile.animal, ge: this.profile.gender, o: this.outfit, hs: this.halo });
+      this.broadcast({ t: "p", x: +this.pose.x.toFixed(2), z: +this.pose.z.toFixed(2), r: +this.pose.ry.toFixed(2), an: this.profile.animal, ge: this.profile.gender, o: this.outfit, hs: this.halo, sl: this.pose.sleeping ? 1 : 0 });
     }
     this.h.onOnline && this.h.onOnline(this.online);
   }
@@ -421,6 +424,7 @@ export class RoomNet {
       p.x = obj.x; p.z = obj.z;
       if (typeof obj.r === "number") p.ry = obj.r;
     }
+    if (typeof obj.sl === "number") p.sleeping = !!obj.sl;
     if (typeof obj.an === "string") p.animal = obj.an;
     if (typeof obj.ge === "string") p.gender = obj.ge;
     if (typeof obj.o === "number") p.outfit = obj.o;

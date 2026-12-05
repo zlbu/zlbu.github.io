@@ -163,9 +163,16 @@ export function stars(count, radius, color = 0xdfe8ff, size = 2.4, height = 0) {
   }));
 }
 
-export function groundDisc(radius, tex, color) {
+export function groundDisc(radius, tex, color, rep = 1) {
+  let map = tex;
+  if (tex && rep !== 1) {
+    map = tex.clone();
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set((tex.repeat.x || 1) * rep, (tex.repeat.y || 1) * rep);
+    map.needsUpdate = true;
+  }
   const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 64),
-    tex ? new THREE.MeshLambertMaterial({ map: tex, color }) : lam(color));
+    map ? new THREE.MeshLambertMaterial({ map, color }) : lam(color));
   m.rotation.x = -Math.PI / 2;
   return m;
 }

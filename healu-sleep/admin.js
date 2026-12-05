@@ -164,6 +164,11 @@ let remote = { total: null, today: null, enters: null, at: 0 };
 export function openOwner(auto) {
   const dlg = document.getElementById("owner-dialog");
   if (!dlg) return;
+  // never stack modals: the onboarding or a shop card may still be open
+  document.querySelectorAll("dialog[open]").forEach((d) => {
+    if (d === dlg) return;
+    try { d.close(); } catch (e) { /* ignore */ }
+  });
   paintOwnerDot();
   if (!dlg.open) (dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", ""));
   fill(true);

@@ -1245,6 +1245,8 @@ function placeSlots(g, updaters, defs) {
       cfg.roof = "glass";
       cfg.roofRise = cfg.roofRise || 2.1;
       cfg.wallStyle = "half";
+      // the beds take the hall, so the room's own furniture moves to the side huts
+      cfg.furnish = null;
     }
     const b = building(cfg);
     if (key === "main") furnishSleepHall(b.group, cfg);

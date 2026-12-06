@@ -883,6 +883,7 @@ async function ensureSpace3D() {
       if (!btn) return;
       btn.hidden = !id;
       btn.dataset.peer = id || "";
+      placeBeacons();
     },
     onMove: (x, z, ry, sleeping) => { if (net) net.setPose(x, z, ry, sleeping); },
     onInsideChange: (inside) => { document.body.classList.toggle("inside", inside); }
@@ -911,7 +912,7 @@ async function enterRoom(id) {
   refreshRoomHud();
   joinRoom(id);
   if (!audio.playing) playSpace(id);
-  setTimeout(() => space3d.resize(), 60);
+  setTimeout(() => { space3d.resize(); placeBeacons(); }, 60);
 }
 
 function leaveRoom() {
@@ -1009,7 +1010,36 @@ function refreshRoomHud() {
     ? `Tap the ground to walk · drag to look · ${meta.place} stands in this room`
     : "Tap the ground to walk · drag to look · touch a pillar, a guide or a shopkeeper";
   setOnline(net && net.inner ? net.inner.online : 1);
+  placeBeacons();
 }
+
+/* the teleport bar sits just under the toolbar. On a narrow phone the tools wrap
+   onto a second row (Shop · Levels / name · Places), so a fixed top left the bar
+   on top of the Places button and swallowed its taps. Measure the toolbar instead. */
+function placeBeacons() {
+  const top = $(".room3d-top");
+  const bar = $("#room3d-beacons");
+  if (!top || !bar || !bar.offsetParent) return;
+  watchToolbar(top);
+  const y = top.getBoundingClientRect().bottom + 4;
+  bar.style.top = Math.round(y) + "px";
+}
+
+/* the toolbar can grow after we measured it (the Push button appears, the title
+   wraps): follow its real height instead of assuming one */
+let topObserver = null;
+function watchToolbar(top) {
+  if (topObserver || typeof ResizeObserver !== "function") return;
+  topObserver = new ResizeObserver(() => {
+    const t = $(".room3d-top");
+    const bar = $("#room3d-beacons");
+    if (!t || !bar || !bar.offsetParent) return;
+    bar.style.top = Math.round(t.getBoundingClientRect().bottom + 4) + "px";
+  });
+  topObserver.observe(top);
+}
+window.addEventListener("resize", () => placeBeacons());
+window.addEventListener("orientationchange", () => setTimeout(placeBeacons, 240));
 
 async function travelTo(dest) {
   if (traveling || !SPACE_META[dest]) return;
@@ -1069,8 +1099,14 @@ function openKeeper(building) {
    the card handler used to close a `dlg` that only existed in openMap(). */
 function openMap() {
   const dlg = $("#map-dialog");
+  /* the map is opened from the shop and from the keeper too: close whatever is
+     in the way first, so the map never stacks behind an open dialog */
+  $$("dialog").forEach((d) => { if (d !== dlg && d.open) d.close(); });
   renderMapGrid();
+  if (dlg.open) return;
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+  const inner = dlg.querySelector(".modal-inner");
+  if (inner) inner.scrollTop = 0;
 }
 
 function renderMapGrid() {
@@ -1292,6 +1328,7 @@ function bindUI() {
   $("#shop-close").addEventListener("click", () => $("#shop-dialog").close());
   $$("#shop-tabs .tab").forEach((t) => t.addEventListener("click", () => setShopTab(t.dataset.tab)));
   $("#play-close").addEventListener("click", () => $("#play-dialog").close());
+  $("#shop-map").addEventListener("click", () => { $("#shop-dialog").close(); openMap(); });
   $("#map-close").addEventListener("click", () => $("#map-dialog").close());
   $("#guide-close").addEventListener("click", () => $("#guide-dialog").close());
   $("#keeper-close").addEventListener("click", () => $("#keeper-dialog").close());

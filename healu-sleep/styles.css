@@ -873,7 +873,7 @@ body.inside .room3d-hint { color: rgba(185, 232, 218, 0.7); }
 
 /* ------------------------------------------------------------ the one line that says what this is */
 .slogan {
-  margin: 10px 0 6px; max-width: 34ch;
+  margin: 10px 0 12px; max-width: 34ch;
   font-size: clamp(13px, 3.4vw, 15px); line-height: 1.55; font-weight: 500;
   color: #ffe9c8;
   text-shadow: 0 2px 18px rgba(255, 187, 120, 0.28);

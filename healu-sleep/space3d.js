@@ -602,8 +602,9 @@ export class Space3D {
 
     this.avatars.clear();
     this.peerData.clear();
-    this.avatars.set("self", { avatar: self, isSelf: true, target: { x: spawn.x, z: spawn.z, ry: 0 }, tag: null, bubble: null, bubbleUntil: 0 });
-    this.addTag(self, this.nick || "You", true);
+    const mine = { avatar: self, isSelf: true, target: { x: spawn.x, z: spawn.z, ry: 0 }, tag: null, bubble: null, bubbleUntil: 0 };
+    mine.tag = this.addTag(self, this.nick || "You", true);
+    this.avatars.set("self", mine);
   }
 
   /* ---- the floor: every surface is tagged where it is built ----

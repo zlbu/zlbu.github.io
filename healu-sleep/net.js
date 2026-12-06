@@ -210,6 +210,7 @@ export class RoomNet {
     this.ready = false;
     this.timers = [];
     this.lastHello = 0;
+    this.lastOnline = 0;
     this.transport = "solo";
     this.profile = { animal: "bunny", gender: "neutral" };
     this.outfit = 0;
@@ -241,7 +242,7 @@ export class RoomNet {
     if (this.spaceId) this.broadcast({ t: "b" });
     this.spaceId = spaceId;
     this.peers.clear();
-    this.h.onOnline && this.h.onOnline(this.online);
+    this.notifyOnline();
 
     if (this.bc) { try { this.bc.close(); } catch (e) { /* ignore */ } this.bc = null; }
     try {
@@ -302,6 +303,15 @@ export class RoomNet {
 
   get online() { return this.peers.size + 1; }
 
+  /* the badge in the corner is only redrawn when the number really changes;
+     the pose tick runs every 180 ms and must not repaint it */
+  notifyOnline() {
+    const n = this.online;
+    if (n === this.lastOnline) return;
+    this.lastOnline = n;
+    this.h.onOnline && this.h.onOnline(n);
+  }
+
   hello(force = false) {
     const now = performance.now();
     if (!force && now - this.lastHello < HEARTBEAT_MS) return;
@@ -341,7 +351,7 @@ export class RoomNet {
       this.lastPose = { ...this.pose };
       this.broadcast({ t: "p", x: +this.pose.x.toFixed(2), z: +this.pose.z.toFixed(2), r: +this.pose.ry.toFixed(2), an: this.profile.animal, ge: this.profile.gender, o: this.outfit, hs: this.halo, sl: this.pose.sleeping ? 1 : 0 });
     }
-    this.h.onOnline && this.h.onOnline(this.online);
+    this.notifyOnline();
   }
 
   prune() {
@@ -352,7 +362,7 @@ export class RoomNet {
         this.h.onLeave && this.h.onLeave(id);
       }
     }
-    this.h.onOnline && this.h.onOnline(this.online);
+    this.notifyOnline();
   }
 
   push(targetId, roomId) {
@@ -381,7 +391,7 @@ export class RoomNet {
     if (!obj || typeof obj !== "object" || !obj.id || obj.id === this.id) return;
     if (obj.t === "b") {
       if (this.peers.delete(obj.id)) this.h.onLeave && this.h.onLeave(obj.id);
-      this.h.onOnline && this.h.onOnline(this.online);
+      this.notifyOnline();
       return;
     }
     if (obj.t === "push") {
@@ -430,7 +440,7 @@ export class RoomNet {
     if (typeof obj.o === "number") p.outfit = obj.o;
     if (typeof obj.hs === "number") p.halo = obj.hs;
     if (fresh) {
-      this.h.onOnline && this.h.onOnline(this.online);
+      this.notifyOnline();
       this.h.onJoin && this.h.onJoin(p);
     }
     return p;

@@ -990,15 +990,45 @@ function pushAway(peerId) {
   toast(`Boop! ${SPACE_META[room].name} is a quieter room — off they go.`, 4200);
 }
 
+/* the corner badge holds the last number it drew: the room's pose tick asks for
+   this several times a second, and rewriting the same text made the badge blink.
+   A number that only blips for a heartbeat (a peer joining and dropping again) is
+   left alone until it has settled, so the badge never flickers. */
+let onlineShown = 1;
+let onlinePending = 0;
+let onlineTimer = 0;
+function paintOnline(el, count) {
+  onlineShown = count;
+  if (el.textContent !== `Online: ${count}`) el.textContent = `Online: ${count}`;
+}
 function setOnline(n) {
   const el = $("#room3d-online");
-  if (el) el.textContent = `Online: ${n}`;
+  if (!el) return;
+  const count = Math.max(1, Math.round(Number(n) || 1));
+  if (count === onlineShown) {          // back to the number already on screen
+    clearTimeout(onlineTimer);
+    onlineTimer = 0;
+    onlinePending = 0;
+    return;
+  }
+  if (count === onlinePending) return;  // already waiting to be shown
+  onlinePending = count;
+  clearTimeout(onlineTimer);
+  onlineTimer = setTimeout(() => {
+    onlineTimer = 0;
+    onlinePending = 0;
+    paintOnline(el, count);
+  }, 1200);
 }
+let transportShown = "";
 function setTransport(s) {
   document.body.dataset.transport = s;
   const el = $("#room3d-link");
   if (!el) return;
-  el.textContent = s === "relay" ? "live" : s === "local" ? "this browser" : "alone";
+  const text = s === "relay" ? "live" : s === "local" ? "this browser" : "alone";
+  if (text === transportShown && el.textContent === text) return;
+  transportShown = text;
+  el.textContent = text;
 }
 
 function refreshRoomHud() {

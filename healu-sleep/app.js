@@ -1075,50 +1075,165 @@ window.addEventListener("resize", () => placeBeacons());
 window.addEventListener("orientationchange", () => setTimeout(placeBeacons, 240));
 
 /* the little joystick: drag it to walk, and a tap on the ground still walks there
-   too. Any deflection clears a tapped destination and takes over. */
+   too. Any deflection clears a tapped destination and takes over.
+
+   A phone is not a desktop. Three things used to leave the pad dead under the
+   thumb, so it is fed by both input families now:
+   - pointer events alone. Android WebView and some older Android browsers end the
+     pointer stream with a pointercancel as soon as the finger moves, and a
+     pointerleave from an ordinary slide off the little pad used to reset the stick
+     mid-walk. Touch events (non-passive, preventDefault) keep the gesture alive,
+     and leaving the pad is no longer a release.
+   - a tap with no drag. Pressing the pad and letting go without travelling used to
+     leave the stick at zero, which reads as "the joystick does nothing". A quick
+     tap on the rim now steps that way for a moment.
+   - waking up. A hand on the pad wakes the character even before the thumb moves,
+     so a lying or sleeping character gets up and walks instead of ignoring input. */
 function bindJoystick() {
   const el = $("#room3d-stick"), knob = $("#room3d-knob");
   if (!el || !knob) return;
-  let id = null, cx = 0, cy = 0, rad = 40;
-  const push = (dx, dy) => {
-    const d = Math.hypot(dx, dy) || 1;
-    const k = d > rad ? rad / d : 1;
-    knob.style.transform = `translate(${(dx * k).toFixed(1)}px, ${(dy * k).toFixed(1)}px)`;
-    if (space3d) space3d.setStick((dx * k) / rad, (dy * k) / rad);
+  let owner = null;          // the pointer/touch id that owns the pad
+  let kind = null;           // "pointer" | "touch"
+  let cx = 0, cy = 0, rad = 40;
+  let downAt = 0, nx = 0, ny = 0;
+  let hold = 0;              // the little step a tap leaves behind
+  window.__stickLog = window.__stickLog || [];
+  const log = (name, e) => {
+    if (window.__stickLog.length < 120) {
+      const t = e && e.changedTouches && e.changedTouches.length ? "touch" + e.changedTouches[0].identifier : "";
+      window.__stickLog.push(name + (t || (e && e.pointerId != null ? ":" + e.pointerType + e.pointerId : "")));
+    }
   };
+  ["pointerdown", "pointermove", "pointerup", "pointercancel", "pointerleave", "pointerout",
+   "lostpointercapture", "touchstart", "touchmove", "touchend", "touchcancel"].forEach((n) =>
+    el.addEventListener(n, (e) => log(n, e), { passive: true }));
+
   const centre = () => {
     const b = el.getBoundingClientRect();
     cx = b.left + b.width / 2;
     cy = b.top + b.height / 2;
     rad = Math.max(18, b.width / 2 - 14);
   };
-  el.addEventListener("pointerdown", (e) => {
-    id = e.pointerId;
-    centre();
-    try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-    push(e.clientX - cx, e.clientY - cy);
-    e.preventDefault();
-  });
-  el.addEventListener("pointermove", (e) => {
-    if (id !== e.pointerId) return;
-    push(e.clientX - cx, e.clientY - cy);
-    e.preventDefault();
-  });
-  const release = (e) => {
-    if (id === null || (e && e.pointerId !== id)) return;
-    id = null;
+  const paint = (x, y) => {
+    knob.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    nx = x / rad;
+    ny = y / rad;
+    if (space3d) space3d.setStick(nx, ny);
+  };
+  const push = (x, y) => {
+    const d = Math.hypot(x, y) || 1;
+    const k = d > rad ? rad / d : 1;
+    paint(x * k, y * k);
+  };
+  const rest = () => {
     knob.style.transform = "translate(0, 0)";
+    nx = ny = 0;
+    el.classList.remove("on");
     if (space3d) space3d.setStick(0, 0);
   };
-  el.addEventListener("pointerup", release);
-  el.addEventListener("pointercancel", release);
-  el.addEventListener("pointerleave", release);
-  el.addEventListener("lostpointercapture", release);
+  const clearHold = () => { if (hold) { clearTimeout(hold); hold = 0; } };
+
+  const begin = (x, y) => {
+    clearHold();
+    centre();
+    downAt = performance.now();
+    el.classList.add("on");
+    if (space3d) space3d.noteInput();   // a hand on the pad is a person who wants to walk
+    push(x - cx, y - cy);
+  };
+  const end = (quick) => {
+    const held = performance.now() - downAt;
+    if (quick && held < 300 && Math.hypot(nx, ny) > 0.28) {
+      /* a tap on the rim: take a short step that way, so a press alone is never
+         answered with nothing */
+      const x = nx, y = ny;
+      if (space3d) space3d.setStick(x, y);
+      hold = setTimeout(() => { hold = 0; rest(); }, 460);
+      return;
+    }
+    rest();
+  };
+  const forget = () => { owner = null; kind = null; };
+
+  /* pointer path */
+  el.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (owner !== null) return;                 // one thumb owns the pad
+    owner = e.pointerId;
+    kind = "pointer";
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    begin(e.clientX, e.clientY);
+    e.preventDefault();
+    e.stopPropagation();
+  }, { passive: false });
+  el.addEventListener("pointermove", (e) => {
+    if (kind !== "pointer" || owner !== e.pointerId) return;
+    push(e.clientX - cx, e.clientY - cy);
+    e.preventDefault();
+    e.stopPropagation();
+  }, { passive: false });
+  el.addEventListener("pointerup", (e) => {
+    if (kind !== "pointer" || owner !== e.pointerId) return;
+    forget();
+    end(true);
+  });
+  el.addEventListener("pointercancel", (e) => {
+    if (kind !== "pointer" || owner !== e.pointerId) return;
+    forget();
+    end(false);
+  });
+  el.addEventListener("lostpointercapture", (e) => {
+    if (kind === "pointer" && owner === e.pointerId) { forget(); end(false); }
+  });
+
+  /* touch path: the one that still works when a browser cancels the pointer
+     stream half way through the drag */
+  const touchOf = (list, id) => {
+    for (let i = 0; i < list.length; i += 1) if (list[i].identifier === id) return list[i];
+    return null;
+  };
+  el.addEventListener("touchstart", (e) => {
+    if (!e.changedTouches.length) return;
+    const t = e.changedTouches[0];
+    if (kind === "touch") return;                     // this gesture is already ours
+    if (kind === "pointer") {
+      /* the same finger, now with touch events: a WebView can cancel the pointer
+         stream mid-drag, and touch is the stream that keeps coming, so it takes
+         over without interrupting the walk */
+      owner = t.identifier;
+      kind = "touch";
+      push(t.clientX - cx, t.clientY - cy);
+    } else {
+      owner = t.identifier;
+      kind = "touch";
+      begin(t.clientX, t.clientY);
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  }, { passive: false });
+  el.addEventListener("touchmove", (e) => {
+    if (kind !== "touch") return;
+    const t = touchOf(e.changedTouches, owner) || touchOf(e.touches, owner);
+    if (!t) return;
+    push(t.clientX - cx, t.clientY - cy);
+    e.preventDefault();
+    e.stopPropagation();
+  }, { passive: false });
+  const touchEnd = (e) => {
+    if (kind !== "touch" || !touchOf(e.changedTouches, owner)) return;
+    forget();
+    end(e.type === "touchend");
+  };
+  el.addEventListener("touchend", touchEnd);
+  el.addEventListener("touchcancel", touchEnd);
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
 function releaseJoystick() {
   const knob = $("#room3d-knob");
   if (knob) knob.style.transform = "translate(0, 0)";
+  const el = $("#room3d-stick");
+  if (el) el.classList.remove("on");
   if (space3d) space3d.setStick(0, 0);
 }
 
@@ -1587,7 +1702,24 @@ function boot() {
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("sw.js").catch(() => { /* offline caching unavailable */ });
+      /* Register without the HTTP cache in the way, and move a page that is already
+         open onto the new build the moment it takes over: a phone that keeps an old
+         page alive must not keep walking around in old code. */
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloading = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hadController || reloading) return;
+        reloading = true;
+        location.reload();
+      });
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+        const refresh = () => { try { reg.update(); } catch (e) { /* ignore */ } };
+        refresh();
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") refresh();
+        });
+        window.addEventListener("online", refresh);
+      }).catch(() => { /* offline caching unavailable */ });
     });
   }
 
@@ -1698,6 +1830,11 @@ function boot() {
       },
       warden: () => { openWarden(); return true; },
       stick: (x = 0, y = 0) => (space3d ? space3d.setStick(x, y) : false),
+      stickState: () => (space3d ? { x: +space3d.stick.x.toFixed(2), y: +space3d.stick.y.toFixed(2), on: !!space3d.stickOn } : null),
+      pos: () => (space3d && space3d.self ? {
+        x: +space3d.self.group.position.x.toFixed(2), z: +space3d.self.group.position.z.toFixed(2),
+        y: +space3d.playerY.toFixed(2), lying: !!space3d.lying, sleeping: !!space3d.selfSleeping
+      } : null),
       advance: (s = 1) => (space3d ? space3d.advance(s) : 0),
       wardenAt: () => (space3d && space3d.wardens[0] ? { x: space3d.wardens[0].position.x, z: space3d.wardens[0].position.z } : null),
       floors: () => (space3d ? {

@@ -1,5 +1,12 @@
-/* Healu Sleep service worker — keeps the shell and played audio on the device. */
-const VERSION = "healu-v11";
+/* Healu Sleep service worker — keeps the shell on the device for offline use and
+   the played audio warm, while making sure a new build is picked up at once.
+
+   The shell used to be cache-first, which kept phones on an old build for as long
+   as the cache lived: the page they opened was the one from days earlier, and a
+   fix deployed that afternoon never reached them. The shell is network-first now
+   (with the cache as the offline fallback), so the next open after a release runs
+   the new code. Audio stays cache-first so loops are instant and work offline. */
+const VERSION = "healu-v12";
 const SHELL = [
   "./",
   "index.html",
@@ -42,6 +49,11 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+const isShell = (url, req) =>
+  req.mode === "navigate" ||
+  url.pathname.endsWith("/") ||
+  /\.(html|css|js|webmanifest)$/.test(url.pathname);
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -67,15 +79,30 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  if (isShell(url, req)) {
+    // the app itself: the network wins, the cache answers when there is none
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(VERSION).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(req).then((hit) =>
+        hit || (req.mode === "navigate" ? caches.match("index.html") : null)
+      ).then((hit) => hit || new Response("", { status: 504 })))
+    );
+    return;
+  }
+
+  // icons, art and the rest: cache first, then the network
   event.respondWith(
     caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok && (url.pathname.endsWith(".html") || url.pathname.endsWith(".css") ||
-                     url.pathname.endsWith(".js") || url.pathname.endsWith(".png") ||
-                     url.pathname.endsWith(".webmanifest"))) {
+      if (res.ok) {
         const copy = res.clone();
-        caches.open(VERSION).then((cache) => cache.put(req, copy));
+        caches.open(VERSION).then((cache) => cache.put(req, copy)).catch(() => {});
       }
       return res;
-    }).catch(() => caches.match("index.html")))
+    }))
   );
 });

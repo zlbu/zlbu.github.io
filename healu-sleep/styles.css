@@ -422,13 +422,21 @@ body.inside .room3d-sub::after { content: " · indoors"; color: rgba(185, 232, 2
 
 .room3d-stick {
   position: absolute; left: 18px; bottom: calc(64px + env(safe-area-inset-bottom));
-  z-index: 50;
+  z-index: 53; /* above the chat card, so nothing ever owns the pad but the pad */
   width: 104px; height: 104px; border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.12), rgba(20, 16, 30, 0.35));
   backdrop-filter: blur(10px);
   touch-action: none;
+  pointer-events: auto;
+  user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   display: grid; place-items: center;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.room3d-stick.on {
+  border-color: rgba(255, 226, 207, 0.55);
+  box-shadow: 0 0 22px rgba(247, 198, 217, 0.28);
 }
 .room3d-stick::after {
   content: ""; width: 62px; height: 62px; border-radius: 50%;
@@ -440,6 +448,8 @@ body.inside .room3d-sub::after { content: " · indoors"; color: rgba(185, 232, 2
   background: radial-gradient(circle at 34% 28%, rgba(255, 246, 236, 0.95), rgba(247, 198, 217, 0.6) 60%, rgba(201, 184, 240, 0.4));
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
   transition: transform 0.09s linear;
+  pointer-events: none; touch-action: none;
+  will-change: transform;
 }
 
 .chat {
@@ -863,7 +873,7 @@ body.inside .room3d-hint { color: rgba(185, 232, 218, 0.7); }
 
 /* ------------------------------------------------------------ the one line that says what this is */
 .slogan {
-  margin: 10px 0 0; max-width: 34ch;
+  margin: 10px 0 6px; max-width: 34ch;
   font-size: clamp(13px, 3.4vw, 15px); line-height: 1.55; font-weight: 500;
   color: #ffe9c8;
   text-shadow: 0 2px 18px rgba(255, 187, 120, 0.28);
@@ -871,6 +881,23 @@ body.inside .room3d-hint { color: rgba(185, 232, 218, 0.7); }
 .slogan.modal-slogan {
   margin: 6px 0 14px; max-width: 44ch;
   font-size: 13px; color: rgba(255, 233, 200, 0.92);
+}
+
+/* what the app promises, in four short lines under the title */
+.promise-strip {
+  list-style: none; margin: 12px 0 0; padding: 0; max-width: 42ch;
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.promise-strip li {
+  font-size: 10.5px; letter-spacing: 0.04em; line-height: 1.3;
+  color: rgba(245, 238, 251, 0.66);
+  padding: 5px 10px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.045);
+}
+.promise-strip li:first-child {
+  color: #ffe9c8; border-color: rgba(255, 211, 182, 0.4);
+  background: rgba(255, 211, 182, 0.1);
 }
 
 #room3d-push {

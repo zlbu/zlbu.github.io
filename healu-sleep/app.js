@@ -877,6 +877,8 @@ async function ensureSpace3D() {
     onTravel: (dest) => travelTo(dest),
     onTalk: (dest) => { if (!dialogOpen()) openGuide(dest); },
     onShop: (building) => { if (!dialogOpen()) openKeeper(building); },
+    onWarden: () => { if (!dialogOpen()) openWarden(); },
+    bedHintEl: $("#room3d-bedhint"),
     onPushed: (id) => pushAway(id),
     onNearPeer: (id) => {
       const btn = $("#room3d-push");
@@ -918,6 +920,7 @@ async function enterRoom(id) {
 function leaveRoom() {
   if (!state.inRoom) return;
   state.inRoom = false;
+  releaseJoystick();
   document.body.classList.remove("in-room");
   const overlay = $("#room3d");
   overlay.hidden = true;
@@ -1037,8 +1040,8 @@ function refreshRoomHud() {
   $("#room3d-hz").textContent = meta.sub;
   $("#room3d-nick").textContent = state.profile.nick;
   $("#room3d-hint").textContent = meta.place
-    ? `Tap the ground to walk · drag to look · ${meta.place} stands in this room`
-    : "Tap the ground to walk · drag to look · touch a pillar, a guide or a shopkeeper";
+    ? `Joystick or tap the ground to walk · drag to look · ${meta.place} stands in this room`
+    : "Joystick or tap the ground to walk · drag to look · touch a pillar, a warden or a shopkeeper";
   setOnline(net && net.inner ? net.inner.online : 1);
   placeBeacons();
 }
@@ -1071,9 +1074,58 @@ function watchToolbar(top) {
 window.addEventListener("resize", () => placeBeacons());
 window.addEventListener("orientationchange", () => setTimeout(placeBeacons, 240));
 
+/* the little joystick: drag it to walk, and a tap on the ground still walks there
+   too. Any deflection clears a tapped destination and takes over. */
+function bindJoystick() {
+  const el = $("#room3d-stick"), knob = $("#room3d-knob");
+  if (!el || !knob) return;
+  let id = null, cx = 0, cy = 0, rad = 40;
+  const push = (dx, dy) => {
+    const d = Math.hypot(dx, dy) || 1;
+    const k = d > rad ? rad / d : 1;
+    knob.style.transform = `translate(${(dx * k).toFixed(1)}px, ${(dy * k).toFixed(1)}px)`;
+    if (space3d) space3d.setStick((dx * k) / rad, (dy * k) / rad);
+  };
+  const centre = () => {
+    const b = el.getBoundingClientRect();
+    cx = b.left + b.width / 2;
+    cy = b.top + b.height / 2;
+    rad = Math.max(18, b.width / 2 - 14);
+  };
+  el.addEventListener("pointerdown", (e) => {
+    id = e.pointerId;
+    centre();
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    push(e.clientX - cx, e.clientY - cy);
+    e.preventDefault();
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (id !== e.pointerId) return;
+    push(e.clientX - cx, e.clientY - cy);
+    e.preventDefault();
+  });
+  const release = (e) => {
+    if (id === null || (e && e.pointerId !== id)) return;
+    id = null;
+    knob.style.transform = "translate(0, 0)";
+    if (space3d) space3d.setStick(0, 0);
+  };
+  el.addEventListener("pointerup", release);
+  el.addEventListener("pointercancel", release);
+  el.addEventListener("pointerleave", release);
+  el.addEventListener("lostpointercapture", release);
+}
+
+function releaseJoystick() {
+  const knob = $("#room3d-knob");
+  if (knob) knob.style.transform = "translate(0, 0)";
+  if (space3d) space3d.setStick(0, 0);
+}
+
 async function travelTo(dest) {
   if (traveling || !SPACE_META[dest]) return;
   traveling = true;
+  releaseJoystick();
   const fade = $("#room3d-fade");
   fade.classList.add("on");
   await new Promise((r) => setTimeout(r, 420));
@@ -1120,6 +1172,20 @@ function openKeeper(building) {
   $("#keeper-line").textContent = `The keeper of ${name} keeps blankets, pillows and nightwear, and knows every cloud in ${meta.name}.`;
   $("#keeper-shop").onclick = () => { dlg.close(); openShop("shop"); };
   $("#keeper-travel").onclick = () => { dlg.close(); openMap(); };
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+
+/* the officer of the cloud posts: the way on, the map, the shop */
+function openWarden() {
+  if (dialogOpen()) return;
+  const dlg = $("#portal-dialog");
+  const meta = current();
+  const n = space3d ? space3d.portals.length : 10;
+  $("#portal-name").textContent = "Cloud posts";
+  $("#portal-sub").textContent = `${meta.name} · ${n} pillars here · 20 places`;
+  $("#portal-line").textContent = `${n} cloud-and-fire pillars stand in ${meta.name} today — ten of the nineteen other places, drawn fresh each visit. Step into one, or I will open the map for you.`;
+  $("#portal-shop").onclick = () => { dlg.close(); openShop("shop"); };
+  $("#portal-map").onclick = () => { dlg.close(); openMap(); };
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
 }
 
@@ -1362,9 +1428,11 @@ function bindUI() {
   $("#map-close").addEventListener("click", () => $("#map-dialog").close());
   $("#guide-close").addEventListener("click", () => $("#guide-dialog").close());
   $("#keeper-close").addEventListener("click", () => $("#keeper-dialog").close());
+  $("#portal-close").addEventListener("click", () => $("#portal-dialog").close());
 
   // room hud
   $("#room3d-exit").addEventListener("click", leaveRoom);
+  bindJoystick();
   $("#room3d-map").addEventListener("click", openMap);
   $("#room3d-profile").addEventListener("click", () => openProfile(false));
   $("#room3d-play").addEventListener("click", () => { audio.playing ? pauseAudio() : playSpace(state.spaceId); });
@@ -1599,6 +1667,43 @@ function boot() {
         return p.destId;
       },
       portalList: () => (space3d ? space3d.portals.map((p) => p.destId) : []),
+      bedList: () => (space3d ? space3d.beds.map((b) => ({
+        name: b.name, x: +b.x.toFixed(2), z: +b.z.toFixed(2), top: +b.top.toFixed(2), ry: +b.ry.toFixed(2)
+      })) : []),
+      surfaceList: () => (space3d ? space3d.surfaces.map((s) => ({
+        kind: s.kind, name: s.name, x: +s.x.toFixed(2), z: +s.z.toFixed(2), y: +s.y.toFixed(2)
+      })) : []),
+      climbList: () => (space3d ? space3d.climbs.map((c) => ({ name: c.name, x: +c.x.toFixed(2), z: +c.z.toFixed(2), topY: c.topY })) : []),
+      lie: (i = 0) => {
+        if (!space3d) return null;
+        const b = space3d.beds[i || 0];
+        if (!b) return null;
+        space3d.lieOn(b);
+        return b.name;
+      },
+      mount: (i = 0) => {
+        if (!space3d) return null;
+        const s = space3d.surfaces[i || 0];
+        if (!s) return null;
+        space3d.self.group.position.set(s.x, 0, s.z);
+        space3d.mountSurface(s);
+        return { name: s.name, y: s.y };
+      },
+      climb: (i = 0) => {
+        if (!space3d) return null;
+        const c = space3d.climbs[i || 0];
+        if (!c) return null;
+        space3d.climbTo(c);
+        return c.name;
+      },
+      warden: () => { openWarden(); return true; },
+      stick: (x = 0, y = 0) => (space3d ? space3d.setStick(x, y) : false),
+      advance: (s = 1) => (space3d ? space3d.advance(s) : 0),
+      wardenAt: () => (space3d && space3d.wardens[0] ? { x: space3d.wardens[0].position.x, z: space3d.wardens[0].position.z } : null),
+      floors: () => (space3d ? {
+        surfaces: space3d.surfaces.length, platforms: space3d.platforms.length,
+        ramps: space3d.ramps.length, climbs: space3d.climbs.length, beds: space3d.beds.length
+      } : null),
       guideList: () => (space3d ? space3d.guides.map((g) => ({ dest: g.destId, label: g.label.material.map.image.width })) : []),
       transport: () => (net && net.inner ? net.inner.status() : null),
       face: (ry) => { if (space3d && space3d.self) space3d.self.group.rotation.y = Number(ry) || 0; },

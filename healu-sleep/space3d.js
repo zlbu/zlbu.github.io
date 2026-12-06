@@ -11,6 +11,8 @@ import { Guard, NPC_GEOMETRIES } from "./npc.js";
 const MAX_VISIBLE_PEERS = 10;
 const MAX_BUBBLES = 4;
 const BUBBLE_RANGE = 9.5;
+/* ten cloud pillars at a time, drawn from the nineteen other places */
+const PORTALS_PER_ROOM = 10;
 
 const PORTAL_COLORS = {
   meditation: [0xFFC27A, 0xFFE6C4], desert: [0x9DC4FF, 0xDCEBFF],
@@ -273,6 +275,78 @@ class Keeper {
   }
 }
 
+/* the officer of the cloud posts: the same royal guard, with a gold sash and a
+   signpost, standing where the pillar ring begins. Tap him (or come close) for
+   the way on, the map and the shop. */
+class Warden {
+  constructor(position, onOpen) {
+    this.id = "warden";
+    this.onOpen = onOpen;
+    const guard = new Guard({ kind: "warden", accent: 0xffd27a });
+    guard.group.position.copy(position);
+    guard.group.rotation.y = Math.atan2(-position.x, -position.z);
+    this.avatar = guard;
+    this.group = guard.group;
+
+    // a gold sash across the tunic, so he is not one of the shop guards
+    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.33, 0.2, 16, 1, true, Math.PI * 0.15, Math.PI * 0.7),
+      new THREE.MeshPhongMaterial({ color: 0xf0cf7a, shininess: 70, side: THREE.DoubleSide }));
+    sash.position.y = 1.16;
+    sash.rotation.z = 0.32;
+    this.group.add(sash);
+
+    this.label = textSprite("Cloud posts →", { size: 40, height: 0.36, color: "#FFF3E2", depth: true });
+    this.label.position.set(0, 2.68, 0);
+    this.group.add(this.label);
+    this.sub = textSprite("travel · map · shop", { size: 26, height: 0.24, color: "#F6E6C4", weight: 400, depth: true });
+    this.sub.position.set(0, 2.36, 0);
+    this.group.add(this.sub);
+
+    // a signpost beside him, its board turned toward the middle of the plaza
+    const post = new THREE.Group();
+    post.position.set(1.5, 0, -0.6);
+    post.add(mesh(GEO.cyl, lam(0x4a3a28), 0, 1.15, 0, 0.09, 2.3, 0.09));
+    const board = mesh(GEO.box, lam(0xf2e2c4), 0, 2.1, 0, 1.5, 0.44, 0.08);
+    post.add(board);
+    const arrow = textSprite("10 pillars · Where to?", { size: 26, height: 0.22, color: "#2a2118", weight: 600 });
+    arrow.position.set(0, 2.1, 0.06);
+    post.add(arrow);
+    this.group.add(post);
+
+    this.group.traverse((o) => { o.userData.warden = this; });
+    this.bubble = null;
+    this.bubbleUntil = 0;
+    this.lastHint = -99;
+  }
+
+  get position() { return this.group.position; }
+
+  showBubble(text, seconds, now) {
+    if (this.bubble) this.group.remove(this.bubble);
+    const b = textSprite(wrap(text, 28).join("\n"), {
+      size: 34, height: 0.36, color: "#241f2b", bg: "rgba(255,249,238,0.95)", stroke: "rgba(255,255,255,0.7)"
+    });
+    b.position.set(0, 3.2, 0);
+    this.group.add(b);
+    this.bubble = b;
+    this.bubbleUntil = now + seconds;
+  }
+
+  update(t, dt, now, playerPos) {
+    this.avatar.update(dt, t, playerPos);
+    const d = Math.hypot(playerPos.x - this.group.position.x, playerPos.z - this.group.position.z);
+    if (d < 5.0 && now - this.lastHint > 22) {
+      this.lastHint = now;
+      this.showBubble("Ten cloud pillars stand in this room. Step into one, or let me open the map.", 8, now);
+    }
+    if (this.bubble) {
+      if (now > this.bubbleUntil) { this.group.remove(this.bubble); this.bubble = null; }
+      else this.bubble.material.opacity = clamp((this.bubbleUntil - now) / 1.2, 0, 1);
+    }
+    this.label.material.opacity = d < 20 ? 1 : 0.7;
+  }
+}
+
 export function wrap(text, max) {
   const out = [];
   let line = "";
@@ -313,6 +387,8 @@ export class Space3D {
     this.lastVisiblePick = 0;
     this.updaters = [];
     this.input = { keys: new Set() };
+    this.stick = { x: 0, y: 0 };
+    this.stickOn = false;
     this.yaw = 0; this.pitch = 0.42; this.dist = 17.5; this.baseDist = 17.5;
     this.vel = new THREE.Vector3();
     this.moveTarget = null;
@@ -355,6 +431,26 @@ export class Space3D {
     this.npcCooldown = 0;
     this.lastProx = 0;
     this.nearNpc = null;
+
+    /* ---- the floor under the character, and everything she can lie on ---- */
+    this.playerY = 0;             // the real height of the character
+    this.beds = [];               // mattresses, hammocks, boulders, deck beds
+    this.surfaces = [];           // table tops, desks, boulders: floors to step up on
+    this.platforms = [];          // the loft deck, the treehouse deck, the landing
+    this.ramps = [];              // the loft stair
+    this.climbs = [];             // ladders you climb instead of walk
+    this.lying = null;            // the bed the character is lying in, if any
+    this.climbAnim = null;
+    this.bedDwell = 0;
+    this.hintBed = null;
+    this.bedHintEl = opts.bedHintEl || null;
+    this.bedHintText = "";
+    this.mountTarget = null;
+    this.hopY = null;
+    this.lieCooldown = 0;
+    this.wardens = [];
+    this.onWarden = opts.onWarden || (() => {});
+    this.waterLevel = 0;
   }
 
   ensureRenderer() {
@@ -427,6 +523,7 @@ export class Space3D {
     this.portals = [];
     this.guides = [];
     this.keepers = [];
+    this.wardens = [];
 
     const built = buildSpace(spaceId);
     this.world = built;
@@ -440,14 +537,20 @@ export class Space3D {
     scene.add(new THREE.AmbientLight(0xc4b4d4, 0.58));
     scene.add(built.group);
     this.updaters = built.updaters || [];
+    this.collectFloor(built);
 
-    // nineteen pillars, one for every other place, on two calm rings out in
-    // the plaza. The whole pattern turns a little from room to room, so no two
-    // rooms are laid out the same way.
+    // ten pillars, drawn fresh from the nineteen other places each time you step
+    // into a room: ten you can see across, nineteen fenced the view in. Every
+    // place stays reachable from the Places map and from "Where to?".
     const n = SPACE_ORDER.length;
     const fi = Math.max(0, SPACE_ORDER.indexOf(spaceId));
-    const destinations = [];
-    for (let k = 1; k < n; k++) destinations.push(SPACE_ORDER[(fi + k) % n]);
+    const pool = [];
+    for (let k = 1; k < n; k++) pool.push(SPACE_ORDER[(fi + k) % n]);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    }
+    const destinations = pool.slice(0, Math.min(PORTALS_PER_ROOM, pool.length));
     const turn = (fi * 2 * Math.PI) / n;
     const cos = Math.cos(turn), sin = Math.sin(turn);
     destinations.forEach((dest, i) => {
@@ -459,7 +562,7 @@ export class Space3D {
       scene.add(p.group);
       this.portals.push(p);
     });
-    // one pulse update for all nineteen, not nineteen timers
+    // one pulse update for all ten, not ten timers
     this.portalPulse = (t) => { for (const p of this.portals) p.update(t); };
     this.updaters.push(this.portalPulse);
 
@@ -472,6 +575,11 @@ export class Space3D {
       this.keepers.push(keeper);
     });
 
+    // the officer of the cloud posts, where the pillars begin
+    const warden = new Warden(new THREE.Vector3(2.2, 0, 34.0), this.onWarden);
+    scene.add(warden.group);
+    this.wardens.push(warden);
+
     const self = new Avatar({ animal: this.profile.animal, gender: this.profile.gender });
     self.setEquip(maskToEquip(this.outfitMask));
     self.setScore(this.haloScore);
@@ -481,6 +589,11 @@ export class Space3D {
     const spawn = built.spawn;
     self.group.position.set(spawn.x, 0, spawn.z);
     self.group.rotation.y = Math.PI;
+    this.playerY = 0;
+    this.lying = null;
+    this.climbAnim = null;
+    this.mountTarget = null;
+    self.baseY = 0;
     this.yaw = 0;
     this.moveTarget = null;
     this.camera.position.set(spawn.x, 6.4, spawn.z + 13);
@@ -491,6 +604,272 @@ export class Space3D {
     this.peerData.clear();
     this.avatars.set("self", { avatar: self, isSelf: true, target: { x: spawn.x, z: spawn.z, ry: 0 }, tag: null, bubble: null, bubbleUntil: 0 });
     this.addTag(self, this.nick || "You", true);
+  }
+
+  /* ---- the floor: every surface is tagged where it is built ----
+     The hall beds, the cot, the hammock and the rest boulders are beds; the
+     table tops, the school desks and the plaza boulders are surfaces to step
+     up on; the loft deck, the stair and the treehouse deck are platforms and a
+     ramp; the treehouse has a ladder. Collect them once, in world space. */
+  collectFloor(built) {
+    const beds = [], surfaces = [], platforms = [], ramps = [], climbs = [], adds = [], climbMeshes = [], foliage = [];
+    const p = new THREE.Vector3();
+    const e = new THREE.Euler();
+    built.group.updateMatrixWorld(true);
+    built.group.traverse((o) => {
+      const u = o.userData;
+      if (u && u.foliage) foliage.push(o);
+      if (!u || (!u.bed && !u.surface && !u.platform && !u.ramp && !u.climb && !u.collider)) return;
+      p.setFromMatrixPosition(o.matrixWorld);
+      e.setFromRotationMatrix(o.matrixWorld, "YXZ");
+      const ry = e.y;
+      if (u.surface) {
+        surfaces.push({
+          x: p.x, z: p.z, y: p.y + (u.surface.dy || 0),
+          hw: u.surface.hw || 0.6, hd: u.surface.hd || 0.6, rot: ry,
+          step: u.surface.lie ? 0.42 : 1.08,
+          kind: u.surface.kind || "surface",
+          name: u.surface.name || u.surface.kind || "surface"
+        });
+      }
+      if (u.bed) {
+        const b = u.bed;
+        const s = u.surface || {};
+        beds.push({
+          x: p.x, z: p.z, top: p.y + (b.dy || 0.17),
+          ry: ry + (b.alongZ ? Math.PI / 2 : 0),
+          hw: s.hw || 0.8, hd: s.hd || 1.1,
+          name: b.name || "bed"
+        });
+      }
+      if (u.platform) {
+        platforms.push({ x: p.x, z: p.z, y: p.y + (u.platform.dy || 0), hw: u.platform.hw, hd: u.platform.hd, rot: ry, name: u.platform.name || "deck" });
+      }
+      if (u.ramp) {
+        ramps.push({ x: p.x, z: p.z, hw: u.ramp.hw, hd: u.ramp.hd, y0: u.ramp.y0, y1: u.ramp.y1, rot: ry, axis: u.ramp.axis || "z", dir: u.ramp.dir || 1, name: u.ramp.name });
+      }
+      if (u.climb) {
+        climbs.push({ x: p.x, z: p.z, topY: u.climb.topY, topDx: u.climb.topDx || 0, topDz: u.climb.topDz || 0, rot: ry, name: u.climb.name || "ladder" });
+        climbMeshes.push(o);
+      }
+      if (u.collider) {
+        adds.push({ x: p.x, z: p.z, hw: u.collider.hw, hd: u.collider.hd, yMin: u.collider.yMin, yMax: u.collider.yMax, cam: u.collider.cam });
+      }
+    });
+    this.beds = beds;
+    this.surfaces = surfaces;
+    this.platforms = platforms;
+    this.ramps = ramps;
+    this.climbs = climbs;
+    this.climbMeshes = climbMeshes;
+    this.foliage = foliage;
+    built.colliders = (built.colliders || []).concat(adds);
+  }
+
+  /* a point in the surface's own frame */
+  toLocal(s, x, z) {
+    const c = Math.cos(s.rot || 0), sn = Math.sin(s.rot || 0);
+    const dx = x - s.x, dz = z - s.z;
+    return [dx * c - dz * sn, dx * sn + dz * c];
+  }
+
+  /* The height of the floor under a point: 0 for the plaza, a table top, a
+     boulder, a bed, a deck, or the slope of the stair. A step up no taller
+     than the step limit is taken by walking; anything higher needs the stair,
+     a hop onto it, or the ladder. */
+  groundY(x, z, cy = 0) {
+    let y = 0;
+    for (const s of this.surfaces) {
+      const [lx, lz] = this.toLocal(s, x, z);
+      if (Math.abs(lx) > s.hw || Math.abs(lz) > s.hd) continue;
+      if (s.y > cy + (s.step || 1.08)) continue;
+      if (s.y > y) y = s.y;
+    }
+    for (const p of this.platforms) {
+      const [lx, lz] = this.toLocal(p, x, z);
+      if (Math.abs(lx) > p.hw || Math.abs(lz) > p.hd) continue;
+      if (p.y > cy + 0.6) continue;
+      if (p.y > y) y = p.y;
+    }
+    for (const r of this.ramps) {
+      const [lx, lz] = this.toLocal(r, x, z);
+      if (Math.abs(lx) > r.hw || Math.abs(lz) > r.hd) continue;
+      const t = r.axis === "x"
+        ? (r.dir > 0 ? (lx + r.hw) / (2 * r.hw) : (r.hw - lx) / (2 * r.hw))
+        : (r.dir > 0 ? (lz + r.hd) / (2 * r.hd) : (r.hd - lz) / (2 * r.hd));
+      const yy = r.y0 + (r.y1 - r.y0) * clamp(t, 0, 1);
+      if (yy > cy + 0.6) continue;
+      if (yy > y) y = yy;
+    }
+    return y;
+  }
+
+  surfaceAt(x, z, near = 0) {
+    let best = null;
+    for (const s of this.surfaces) {
+      const [lx, lz] = this.toLocal(s, x, z);
+      if (Math.abs(lx) > s.hw + near || Math.abs(lz) > s.hd + near) continue;
+      if (!best || s.y > best.y) best = s;
+    }
+    return best;
+  }
+
+  bedAt(x, z, slack = 1.0) {
+    let best = null, bd = 1e9;
+    for (const b of this.beds) {
+      if (Math.abs(b.top - this.playerY) > 2.0) continue;   // another floor's bed
+      const d = Math.hypot(x - b.x, z - b.z);
+      if (d > Math.max(b.hw, b.hd) * 1.1 + slack) continue;
+      if (d < bd) { bd = d; best = b; }
+    }
+    return best;
+  }
+
+  nearestBed(radius = 4.5) {
+    if (!this.self) return null;
+    const me = this.self.group.position;
+    let best = null, bd = radius;
+    for (const b of this.beds) {
+      if (Math.abs(b.top - this.playerY) > 1.7) continue;   // a deck bed above is not under your feet
+      const d = Math.hypot(me.x - b.x, me.z - b.z);
+      if (d < bd) { bd = d; best = b; }
+    }
+    return best;
+  }
+
+  nearestClimb(radius = 3.2) {
+    if (!this.self) return null;
+    const me = this.self.group.position;
+    let best = null, bd = radius;
+    for (const c of this.climbs) {
+      const d = Math.hypot(me.x - c.x, me.z - c.z);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+
+  /* lie down on a bed (or a hammock, or a boulder): the character moves onto it,
+     settles at its height, and closes its eyes */
+  lieOn(bed) {
+    if (!this.self || !bed) return false;
+    if (this.lying === bed) { this.wake(); return false; }
+    /* a bed a floor away is not the one you are standing beside */
+    if (Math.abs(bed.top - this.playerY) > 2.0) return false;
+    this.selfSleeping = true;
+    this.lying = bed;
+    this.climbAnim = null;
+    this.hopY = null;
+    this.moveTarget = null;
+    this.moveQueue = null;
+    this.hideRing();
+    this.vel.set(0, 0, 0);
+    const ry = bed.ry || 0;
+    // the body lies along the bed, the feet toward its foot end
+    this.self.group.position.x = bed.x + Math.cos(ry) * 0.42;
+    this.self.group.position.z = bed.z - Math.sin(ry) * 0.42;
+    this.self.group.rotation.y = ry;
+    this.playerY = Math.max(0, bed.top - 0.34);
+    this.self.baseY = this.playerY;
+    this.self.setSleeping(true);
+    /* look at the bed from its side, so the body is not hidden behind its own
+       head — and so a hammock's two trees are at the ends of the frame */
+    let viewYaw = ry;
+    if (this.camera) {
+      const a1x = Math.sin(ry), a1z = Math.cos(ry);
+      const vx = this.camera.position.x - bed.x, vz = this.camera.position.z - bed.z;
+      if (vx * -a1x + vz * -a1z > vx * a1x + vz * a1z) viewYaw = ry + Math.PI;
+    }
+    this.yaw = viewYaw;
+    this.pitch = Math.max(this.pitch, 0.46);
+    if (bed.top > 2.5) this.dist = Math.min(this.dist, 9.5);
+    /* the name tag swings into the camera when the body lies down: let it rest */
+    const mine = this.avatars.get("self");
+    if (mine && mine.tag) mine.tag.visible = false;
+    this.lastInput = performance.now() / 1000;
+    this.lieCooldown = this.time + 3.0;
+    return true;
+  }
+
+  /* step up onto a table, a desk or a boulder that is taller than a step */
+  mountSurface(s) {
+    if (!s) return false;
+    this.hopY = s.y;
+    this.lastInput = performance.now() / 1000;
+    return true;
+  }
+
+  /* up (or down) the treehouse ladder */
+  climbTo(c) {
+    if (!this.self || !c) return false;
+    const up = this.playerY < c.topY - 0.5;
+    const c0 = Math.cos(c.rot || 0), s0 = Math.sin(c.rot || 0);
+    const tx = c.x + c.topDx * c0 + c.topDz * s0;
+    const tz = c.z - c.topDx * s0 + c.topDz * c0;
+    this.wake();
+    this.moveTarget = null;
+    this.moveQueue = null;
+    this.hideRing();
+    this.vel.set(0, 0, 0);
+    const pos = this.self.group.position;
+    this.climbAnim = {
+      t: 0, dur: up ? 1.7 : 1.5,
+      fromX: pos.x, fromZ: pos.z, fromY: this.playerY,
+      toX: up ? tx : c.x, toZ: up ? tz : c.z, toY: up ? c.topY : 0,
+      name: c.name
+    };
+    if (up) { this.self.group.rotation.y = Math.atan2(tx - c.x, tz - c.z) || this.self.group.rotation.y; }
+    return true;
+  }
+
+  /* the hint under the HUD, and lying down when you simply stop beside a bed */
+  tickBeds(dt, now, pos) {
+    if (!this.self) return;
+    let text = "";
+    const climb = this.lying || this.climbAnim ? null : this.nearestClimb(3.4);
+    const bed = this.lying ? this.lying : this.nearestBed(4.2);
+    if (this.lying) {
+      text = "Asleep · touch anywhere to get up";
+    } else if (climb) {
+      text = this.playerY > climb.topY - 1.2 ? "Tap the ladder to climb down" : "Tap the ladder to climb up";
+    } else if (bed) {
+      text = `Tap the ${bed.name} to lie down`;
+    } else {
+      const s = this.nearestSurface(3.0, 0.5);
+      if (s) text = `Tap the ${s.name} to climb up`;
+    }
+    this.setBedHint(text);
+
+    // stop beside a bed for a moment, and down she lies
+    if (!this.lying && !this.climbAnim && bed && this.time > (this.lieCooldown || 0)) {
+      const d = Math.hypot(pos.x - bed.x, pos.z - bed.z);
+      const near = d < Math.min(Math.max(bed.hw, bed.hd) * 0.8 + 1.0, 1.9);
+      const still = this.self.speed < 0.6 && !this.moveTarget;
+      this.bedDwell = near && still ? this.bedDwell + dt : 0;
+      if (this.bedDwell > 0.9) { this.bedDwell = 0; this.lieOn(bed); }
+    } else if (!this.lying) {
+      this.bedDwell = 0;
+    }
+    void now;
+  }
+
+  nearestSurface(radius = 3.0, minAbove = 0.45) {
+    if (!this.self) return null;
+    const me = this.self.group.position;
+    let best = null, bd = radius;
+    for (const s of this.surfaces) {
+      if (s.y < this.playerY + minAbove || s.y > this.playerY + 3.4) continue;
+      if (s.kind === "bed") continue;
+      const d = Math.hypot(me.x - s.x, me.z - s.z) - Math.max(s.hw, s.hd);
+      if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+  }
+
+  setBedHint(text) {
+    if (!this.bedHintEl || text === this.bedHintText) return;
+    this.bedHintText = text;
+    this.bedHintEl.textContent = text;
+    this.bedHintEl.hidden = !text;
   }
 
   disposeScene() {
@@ -818,12 +1197,40 @@ export class Space3D {
   }
 
   /* ---- input: tap to walk, drag to look ---- */
+  /* the joystick, in the same camera frame as the keys: x to the right, y along
+     the screen's down. Any deflection takes over from a tapped destination. */
+  setStick(x, y) {
+    this.stick.x = clamp(Number(x) || 0, -1, 1);
+    this.stick.y = clamp(Number(y) || 0, -1, 1);
+    const on = Math.hypot(this.stick.x, this.stick.y) > 0.14;
+    this.stickOn = on;
+    if (on) {
+      if (this.moveTarget || this.moveQueue || this.mountTarget) {
+        this.moveTarget = null;
+        this.moveQueue = null;
+        this.mountTarget = null;
+        this.hideRing();
+      }
+      this.noteInput();
+    }
+    return on;
+  }
+
   noteInput() {
     this.lastInput = performance.now() / 1000;
     if (this.selfSleeping) this.wake();
   }
 
   wake() {
+    if (this.lying) {
+      const bed = this.lying;
+      this.lying = null;
+      this.playerY = Math.max(0, bed.top);   // stand up on the bed, not in it
+      if (this.self) this.self.baseY = this.playerY;
+      this.lieCooldown = this.time + 2.2;
+      const mine = this.avatars.get("self");
+      if (mine && mine.tag) mine.tag.visible = true;
+    }
     this.selfSleeping = false;
     if (this.self) this.self.setSleeping(false);
     this.lastInput = performance.now() / 1000;
@@ -940,6 +1347,15 @@ export class Space3D {
 
   hideRing() { if (this.ring) this.ring.visible = false; }
 
+  /* the walk is over: if it was aimed at a table or a boulder, hop up */
+  arrived() {
+    if (this.mountTarget) {
+      const s = this.mountTarget;
+      this.mountTarget = null;
+      this.mountSurface(s);
+    }
+  }
+
   walkTo(target) {
     if (!this.scene) return;
     this.ensureRing();
@@ -961,6 +1377,7 @@ export class Space3D {
 
   tap(clientX, clientY) {
     if (!this.scene) return;
+    const wasLying = !!this.lying;
     this.noteInput();
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
@@ -985,6 +1402,22 @@ export class Space3D {
       const k = keeperHits[0].object.userData.keeper || findOwner(keeperHits[0].object, "keeper");
       if (k) { this.onShop(k.building, k); return; }
     }
+    // 1b) the warden of the cloud posts: travel, map, shop
+    if (this.wardens.length) {
+      const wHits = this._ray.intersectObjects(this.wardens.map((w) => w.group), true);
+      if (wHits.length) {
+        const w = wHits[0].object.userData.warden || findOwner(wHits[0].object, "warden");
+        if (w) { this.onWarden(w); return; }
+      }
+    }
+    // 1c) a ladder: climb it
+    if (this.climbMeshes.length) {
+      const cHits = this._ray.intersectObjects(this.climbMeshes, false);
+      if (cHits.length) {
+        const c = this.climbs.find((cc) => Math.hypot(cc.x - cHits[0].point.x, cc.z - cHits[0].point.z) < 1.6);
+        if (c) { this.climbTo(c); return; }
+      }
+    }
     // 2) a guide: the place it names
     const guideHits = this._ray.intersectObjects(this.guides.map((g) => g.group), true);
     if (guideHits.length) {
@@ -999,10 +1432,31 @@ export class Space3D {
       const p = hits[0].object.userData.portal;
       if (p) { this.onTravel(p.destId); return; }
     }
-    // 4) the ground: walk there
+    // 4) the ground: a bed to lie on, a rock or a table to climb, a place to walk
     const hit = new THREE.Vector3();
     if (!this._ray.ray.intersectPlane(this._plane, hit)) return;
     if (hit.distanceTo(this.camera.position) > 90) return;
+
+    if (!wasLying) {
+      const bed = this.bedAt(hit.x, hit.z, 0.6);
+      if (bed) {
+        // walk up to the bed, and stop beside it; she lies down when she settles
+        const me = this.self.group.position;
+        let dx = me.x - bed.x, dz = me.z - bed.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const rr = Math.max(bed.hw, bed.hd) * 0.8;
+        this.walkTo([{ x: bed.x + (dx / d) * rr, z: bed.z + (dz / d) * rr }]);
+        return;
+      }
+      const surf = this.surfaceAt(hit.x, hit.z, 0.25);
+      if (surf && surf.y > this.playerY + 0.45 && surf.y < this.playerY + 3.4) {
+        // walk to the middle of the table or boulder, and hop up onto it
+        this.mountTarget = surf;
+        this.walkTo([{ x: hit.x, z: hit.z }]);
+        return;
+      }
+    }
+    this.mountTarget = null;
     this.walkTo(this.resolveWalkTarget(hit));
   }
 
@@ -1040,9 +1494,12 @@ export class Space3D {
   }
 
   /* ---- collision ---- */
-  inCollider(x, z, pad = 0.5) {
+  inCollider(x, z, pad = 0.5, forCamera = false) {
     const list = (this.world && this.world.colliders) || [];
     for (const c of list) {
+      if (forCamera && c.cam === false) continue;        // rails and banners: no camera pull
+      if (c.yMax != null && this.playerY > c.yMax) continue;   // a wall you are above
+      if (c.yMin != null && this.playerY < c.yMin) continue;   // a rail up on a deck
       if (Math.abs(x - c.x) < c.hw + pad && Math.abs(z - c.z) < c.hd + pad) return true;
     }
     return false;
@@ -1052,6 +1509,8 @@ export class Space3D {
     const list = (this.world && this.world.colliders) || [];
     const r = 0.45;
     for (const c of list) {
+      if (c.yMax != null && this.playerY > c.yMax) continue;
+      if (c.yMin != null && this.playerY < c.yMin) continue;
       const minX = c.x - c.hw - r, maxX = c.x + c.hw + r;
       const minZ = c.z - c.hd - r, maxZ = c.z + c.hd + r;
       if (pos.x > minX && pos.x < maxX && pos.z > minZ && pos.z < maxZ) {
@@ -1069,7 +1528,7 @@ export class Space3D {
   /* ---- frame ---- */
   frame() {
     if (!this.scene) return;
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const dt = this.fixedDt != null ? this.fixedDt : Math.min(0.05, this.clock.getDelta());
     this.time += dt;
     this._fpsAcc += dt; this._fpsN += 1;
     if (this._fpsN >= 10) { this.fps = this._fpsN / this._fpsAcc; this._fpsAcc = 0; this._fpsN = 0; }
@@ -1083,11 +1542,13 @@ export class Space3D {
     if (k.has("s") || k.has("arrowdown")) iz += 1;
     if (k.has("a") || k.has("arrowleft")) ix -= 1;
     if (k.has("d") || k.has("arrowright")) ix += 1;
+    if (this.stickOn) { ix = this.stick.x; iz = this.stick.y; }
     const len = Math.hypot(ix, iz);
+    const analog = this.stickOn ? Math.min(1, len) : 1;
 
     // five quiet seconds and the character lies down to sleep
     if (this.self && !this.selfSleeping) {
-      const still = !this.moveTarget && (!this.self.speed || this.self.speed < 0.25) && !(this.pointers && this.pointers.size);
+      const still = !this.moveTarget && !this.stickOn && (!this.self.speed || this.self.speed < 0.25) && !(this.pointers && this.pointers.size);
       if (still && now - (this.lastInput || 0) > (this.sleepAfter || 5)) this.sleepNow();
     }
 
@@ -1097,37 +1558,79 @@ export class Space3D {
     let dir = new THREE.Vector3();
     let speed = 0;
 
-    if (len > 0) {
-      dir.addScaledVector(forward, -iz).addScaledVector(right, ix).normalize();
-      speed = 8.0;
-    } else if (this.moveTarget) {
-      dir.set(this.moveTarget.x - pos.x, 0, this.moveTarget.z - pos.z);
-      const d = dir.length();
-      if (d < 0.28) {
-        if (this.moveQueue && this.moveQueue.length) this.nextLeg();
-        else { this.moveTarget = null; this.hideRing(); }
-      } else {
-        dir.multiplyScalar(1 / d);
-        speed = 7.2 * Math.min(1, d / 1.6 + 0.25);
+    if (this.climbAnim) {
+      /* up or down the ladder: the hands, the feet and the height all climb */
+      const a = this.climbAnim;
+      a.t += dt;
+      const kk = Math.min(1, a.t / a.dur);
+      const ease = kk < 0.5 ? 2 * kk * kk : 1 - Math.pow(-2 * kk + 2, 2) / 2;
+      this.playerY = a.fromY + (a.toY - a.fromY) * ease;
+      if (kk > 0.55) {
+        const k2 = (kk - 0.55) / 0.45;
+        pos.x = a.fromX + (a.toX - a.fromX) * k2;
+        pos.z = a.fromZ + (a.toZ - a.fromZ) * k2;
       }
+      this.vel.set(0, 0, 0);
+      this.self.speed = 1.6;
+      if (kk >= 1) {
+        this.climbAnim = null;
+        this.lastInput = performance.now() / 1000;
+        if (a.toY > 3) this.dist = Math.min(this.dist, 10.5);   // a small deck wants a closer eye
+      }
+    } else if (this.lying) {
+      /* lying down: no walking until a touch wakes her */
+      this.vel.set(0, 0, 0);
+      this.self.speed = 0;
+      this.playerY = Math.max(0, this.lying.top - 0.34);
+    } else {
+      if (len > 0) {
+        dir.addScaledVector(forward, -iz).addScaledVector(right, ix).normalize();
+        speed = 8.0 * analog;
+      } else if (this.moveTarget) {
+        dir.set(this.moveTarget.x - pos.x, 0, this.moveTarget.z - pos.z);
+        const d = dir.length();
+        if (d < 0.28) {
+          if (this.moveQueue && this.moveQueue.length) this.nextLeg();
+          else { this.moveTarget = null; this.hideRing(); this.arrived(); }
+        } else {
+          dir.multiplyScalar(1 / d);
+          speed = 7.2 * Math.min(1, d / 1.6 + 0.25);
+        }
+      }
+
+      const targetVel = dir.multiplyScalar(speed);
+      this.vel.lerp(targetVel, 1 - Math.exp(-dt * 9));
+      if (this.vel.lengthSq() < 0.0004) this.vel.set(0, 0, 0);
+
+      const before = { x: pos.x, z: pos.z };
+      pos.x += this.vel.x * dt;
+      pos.z += this.vel.z * dt;
+      if (this.world && this.world.clamp) this.world.clamp(pos);
+      this.resolveCollisions(pos);
+
+      // if a walked-to point cannot be reached, give up instead of pushing a wall
+      if (this.moveTarget) {
+        const moved = Math.hypot(pos.x - before.x, pos.z - before.z);
+        this.stuck = moved < 0.006 * (dt * 60) ? this.stuck + dt : 0;
+        if (this.stuck > 0.55) { this.moveTarget = null; this.hideRing(); this.vel.set(0, 0, 0); this.mountTarget = null; }
+      }
+
+      // ---- the floor under the feet ----
+      if (this.hopY != null) {
+        const d = this.hopY - this.playerY;
+        this.playerY += d * Math.min(1, dt * 7);
+        if (Math.abs(d) < 0.04) { this.playerY = this.hopY; this.hopY = null; }
+        if (this.moveTarget) { this.moveTarget = null; this.hideRing(); this.vel.set(0, 0, 0); }
+      } else {
+        const gy = this.groundY(pos.x, pos.z, this.playerY);
+        const rise = gy - this.playerY;
+        const rate = rise > 0 ? 14 : 9;
+        this.playerY += rise * Math.min(1, dt * rate);
+        if (Math.abs(gy - this.playerY) < 0.004) this.playerY = gy;
+      }
+      if (this.playerY < 0) this.playerY = 0;
     }
-
-    const targetVel = dir.multiplyScalar(speed);
-    this.vel.lerp(targetVel, 1 - Math.exp(-dt * 9));
-    if (this.vel.lengthSq() < 0.0004) this.vel.set(0, 0, 0);
-
-    const before = { x: pos.x, z: pos.z };
-    pos.x += this.vel.x * dt;
-    pos.z += this.vel.z * dt;
-    if (this.world && this.world.clamp) this.world.clamp(pos);
-    this.resolveCollisions(pos);
-
-    // if a walked-to point cannot be reached, give up instead of pushing a wall
-    if (this.moveTarget) {
-      const moved = Math.hypot(pos.x - before.x, pos.z - before.z);
-      this.stuck = moved < 0.006 * (dt * 60) ? this.stuck + dt : 0;
-      if (this.stuck > 0.55) { this.moveTarget = null; this.hideRing(); this.vel.set(0, 0, 0); }
-    }
+    this.self.baseY = this.playerY;
 
     const sp = Math.hypot(this.vel.x, this.vel.z);
     this.self.speed = sp;
@@ -1139,6 +1642,8 @@ export class Space3D {
       this.self.group.rotation.y += d * Math.min(1, dt * 11);
     }
     this.self.update(dt, t);
+    this.tickBeds(dt, now, pos);
+
 
     // the destination ring: a slow pulse
     if (this.ring && this.ring.visible) {
@@ -1156,24 +1661,44 @@ export class Space3D {
     }
     if (inside !== this.inside) { this.inside = inside; this.onInsideChange(inside); }
 
-    // camera, pulled in when a wall is in the way
-    const camTarget = new THREE.Vector3(pos.x, 1.55, pos.z);
+    // camera, pulled in when a wall is in the way; inside a room it comes closer,
+    // so a bed or a table in the corner is still in view
+    const camTarget = new THREE.Vector3(pos.x, this.playerY + 1.55, pos.z);
+    const wantDist = this.inside ? Math.min(this.dist, 5.2) : this.dist;
     const offset = new THREE.Vector3(
       Math.sin(this.yaw) * Math.cos(this.pitch),
       Math.sin(this.pitch) + 0.08,
       Math.cos(this.yaw) * Math.cos(this.pitch)
-    ).multiplyScalar(this.dist);
+    ).multiplyScalar(wantDist);
     const want = camTarget.clone().add(offset);
     want.y = Math.max(1.4, want.y);
-    let d2 = this.dist;
+    let d2 = wantDist;
     for (let s = 1; s <= 16; s++) {
       const f = s / 16;
       const px = camTarget.x + offset.x * f, pz = camTarget.z + offset.z * f;
-      if (this.inCollider(px, pz, 0.45)) { d2 = this.dist * Math.max(0.22, f - 0.08); break; }
+      if (this.inCollider(px, pz, 0.45, true)) { d2 = wantDist * Math.max(0.42, f - 0.08); break; }
     }
-    if (d2 < this.dist) want.copy(camTarget).add(offset.clone().multiplyScalar(d2 / this.dist));
+    if (d2 < wantDist) want.copy(camTarget).add(offset.clone().multiplyScalar(d2 / wantDist));
     this.camera.position.lerp(want, 1 - Math.exp(-dt * 7));
     this.camera.lookAt(camTarget);
+    /* a name is a world-sized sign: standing right under it fills the screen */
+    const mineTag = this.avatars.get("self");
+    if (mineTag && mineTag.tag && !this.lying) {
+      mineTag.tag.visible = this.camera.position.distanceTo(camTarget) > 6.5;
+    }
+    /* a crown the camera sits inside steps out of the way, so the view is not a
+       wall of leaves */
+    if (this.foliage && this.foliage.length && t - (this._foliageAt || 0) > 0.18) {
+      this._foliageAt = t;
+      const cp = this.camera.position;
+      for (const f of this.foliage) {
+        const v = this._folV || (this._folV = new THREE.Vector3());
+        v.setFromMatrixPosition(f.matrixWorld);
+        const lim = typeof f.userData.foliage === "number" ? f.userData.foliage : 11;
+        const hide = v.distanceTo(cp) < lim;
+        if (f.visible === hide) f.visible = !hide;
+      }
+    }
 
     // peers (nearest few only)
     this.pickVisiblePeers(now * 1000);
@@ -1196,8 +1721,9 @@ export class Space3D {
     for (const p of this.portals) p.update(t, dt);
     for (const g of this.guides) g.update(t, dt, now, pos);
     for (const kp of this.keepers) kp.update(t, dt, now, pos);
+    for (const w of this.wardens) w.update(t, dt, now, pos);
     this.checkProximity(now, pos);
-    for (const u of this.updaters) u(t, dt);
+    for (const u of this.updaters) u(t, dt, this);
 
     if (this.time > this.teleportLock) {
       for (const p of this.portals) {
@@ -1244,8 +1770,23 @@ export class Space3D {
     if (near !== this.nearPeer) { this.nearPeer = near; this.onNearPeer(near); }
 
     this.updateBeacons();
-    this.renderer.render(this.scene, this.camera);
+    if (!this.skipRender) this.renderer.render(this.scene, this.camera);
     this.onMove(pos.x, pos.z, this.self.group.rotation.y, this.selfSleeping);
+  }
+
+  /* a deterministic run of the simulation, for the checks: the same frames,
+     without waiting on a slow software renderer */
+  advance(seconds, dt = 1 / 30) {
+    if (!this.scene) return 0;
+    const n = Math.max(1, Math.round(seconds / dt));
+    this.fixedDt = dt;
+    this.skipRender = true;
+    for (let i = 0; i < n; i++) this.frame();
+    this.skipRender = false;
+    this.fixedDt = null;
+    this.resize();
+    this.renderer.render(this.scene, this.camera);
+    return n;
   }
 
   updateBeacons() {
@@ -1291,7 +1832,11 @@ export class Space3D {
       const d = Math.hypot(pos.x - g.position.x, pos.z - g.position.z);
       if (d < bestD) { bestD = d; best = g; kind = "guide"; }
     }
-    this.nearNpc = best ? { kind, name: kind === "keeper" ? best.building.name : best.destId, d: +bestD.toFixed(2) } : null;
+    for (const w of this.wardens) {
+      const d = Math.hypot(pos.x - w.position.x, pos.z - w.position.z);
+      if (d < bestD) { bestD = d; best = w; kind = "warden"; }
+    }
+    this.nearNpc = best ? { kind, name: kind === "keeper" ? best.building.name : kind === "warden" ? "cloud posts" : best.destId, d: +bestD.toFixed(2) } : null;
     if (!best) { this.npcArmed = true; return; }
     if (bestD > 3.5) { this.npcArmed = true; return; }
     if (bestD <= 2.4 && this.npcArmed && now > this.npcCooldown) {
@@ -1302,6 +1847,7 @@ export class Space3D {
       this.hideRing();
       this.vel.set(0, 0, 0);
       if (kind === "keeper") this.onShop(best.building, best);
+      else if (kind === "warden") this.onWarden(best);
       else this.onTalk(best.destId, "guide");
     }
   }
@@ -1363,8 +1909,17 @@ export class Space3D {
       self: this.self ? {
         x: +this.self.group.position.x.toFixed(2),
         z: +this.self.group.position.z.toFixed(2),
+        y: +this.playerY.toFixed(2),
         ry: +this.self.group.rotation.y.toFixed(2)
       } : null,
+      lying: this.lying ? this.lying.name : null,
+      beds: this.beds.map((b) => ({ name: b.name, x: +b.x.toFixed(1), z: +b.z.toFixed(1), top: +b.top.toFixed(2) })),
+      surfaces: this.surfaces.length,
+      surfaceList: this.surfaces.map((s) => ({ kind: s.kind, y: +s.y.toFixed(2), x: +s.x.toFixed(1), z: +s.z.toFixed(1) })),
+      platforms: this.platforms.map((p) => ({ name: p.name, y: +p.y.toFixed(2), x: +p.x.toFixed(1), z: +p.z.toFixed(1) })),
+      ramps: this.ramps.map((r) => ({ name: r.name, y0: r.y0, y1: r.y1 })),
+      climbs: this.climbs.map((c) => ({ name: c.name, x: +c.x.toFixed(1), z: +c.z.toFixed(1), topY: c.topY })),
+      wardens: this.wardens.map((w) => ({ x: +w.position.x.toFixed(1), z: +w.position.z.toFixed(1) })),
       dest: this.moveTarget ? { x: +this.moveTarget.x.toFixed(2), z: +this.moveTarget.z.toFixed(2), ring: !!(this.ring && this.ring.visible) } : null,
       peers, avatars: this.avatars.size, peerCount: this.peerData.size, maxVisible: MAX_VISIBLE_PEERS,
       peersAll: [...this.peerData.values()].map((d) => ({ id: d.id, nick: d.nick, x: +d.x.toFixed(1), z: +d.z.toFixed(1) })),

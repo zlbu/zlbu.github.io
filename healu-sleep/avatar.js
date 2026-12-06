@@ -144,6 +144,9 @@ export class Avatar {
     this.sleepBlend = 0;
     this.sleeping = false;
     this.idleT = 0;
+    /* the floor the character stands on: 0 for the plaza, a raised surface
+       (a bed, a table, a boulder, a loft deck) for anything above it */
+    this.baseY = 0;
 
     const girth = sp.girth;
 
@@ -1251,7 +1254,7 @@ export class Avatar {
     /* the body tips over onto its side and settles low */
     this.group.rotation.z = ease * 1.42;
     const bob = moving ? Math.abs(Math.sin(this.walkPhase)) * 0.05 : Math.sin(t * (1.3 - ease * 0.92)) * (0.012 + ease * 0.02);
-    this.group.position.y = bob + ease * 0.34;
+    this.group.position.y = this.baseY + bob + ease * 0.34;
 
     /* feet and arms */
     this.feet[0].position.z = 0.30 + sw * 0.12 * (1 - ease);

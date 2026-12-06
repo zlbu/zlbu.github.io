@@ -298,10 +298,13 @@ export function tree(g, x, z, opts = {}) {
   const h = opts.h || rand(7, 12);
   const leaf = opts.leaf || 0x2f5535;
   const trunk = mesh(GEO.cyl, lam(0x4a3626), x, h * 0.35, z, 0.32, h * 0.7, 0.32);
+  trunk.userData.foliage = 6;            // a trunk the camera is inside, gone too
   g.add(trunk);
   for (let i = 0; i < 3; i++) {
     const r = (2.4 - i * 0.5) * (opts.spread || 1);
-    g.add(mesh(GEO.sph, lam(leaf), x + rand(-0.6, 0.6), h * 0.6 + i * h * 0.16, z + rand(-0.6, 0.6), r, r * 0.85, r));
+    const crown = mesh(GEO.sph, lam(leaf), x + rand(-0.6, 0.6), h * 0.6 + i * h * 0.16, z + rand(-0.6, 0.6), r, r * 0.85, r);
+    crown.userData.foliage = 11;
+    g.add(crown);
   }
   return trunk;
 }
@@ -310,7 +313,9 @@ export function pine(g, x, z, h = rand(9, 16)) {
   g.add(mesh(GEO.cyl, lam(0x2b2119), x, h * 0.28, z, 0.34, h * 0.56, 0.34));
   for (let k = 0; k < 3; k++) {
     const s = 2.9 - k * 0.75;
-    g.add(mesh(GEO.cone, lam(0x14302a), x, h * 0.42 + k * h * 0.19, z, s, h * 0.42, s));
+    const tuft = mesh(GEO.cone, lam(0x14302a), x, h * 0.42 + k * h * 0.19, z, s, h * 0.42, s);
+    tuft.userData.foliage = 11;
+    g.add(tuft);
   }
 }
 
@@ -335,7 +340,9 @@ export function cherry(g, x, z, petalsColor = 0xf3b8cd) {
   for (let i = 0; i < 4; i++) {
     const r = rand(2.2, 3.4);
     const c = new THREE.Color(petalsColor).offsetHSL(0, 0, rand(-0.06, 0.08)).getHex();
-    g.add(mesh(GEO.sph, lam(c), x + rand(-1.6, 1.6), h * 0.72 + rand(-0.4, 1.2), z + rand(-1.6, 1.6), r, r * 0.7, r));
+    const bloom = mesh(GEO.sph, lam(c), x + rand(-1.6, 1.6), h * 0.72 + rand(-0.4, 1.2), z + rand(-1.6, 1.6), r, r * 0.7, r);
+    bloom.userData.foliage = 11;
+    g.add(bloom);
   }
 }
 
@@ -343,7 +350,11 @@ export function rocks(g, count, spread, color = 0x463522) {
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2, r = rand(spread * 0.25, spread);
     const s = rand(0.6, 2.4);
-    g.add(mesh(GEO.sph, lam(color), Math.cos(a) * r, s * 0.35, Math.sin(a) * r, s * 1.5, s * 0.8, s));
+    const m = mesh(GEO.sph, lam(color), Math.cos(a) * r, s * 0.35, Math.sin(a) * r, s * 1.5, s * 0.8, s);
+    g.add(m);
+    /* a boulder's rounded crown is somewhere to climb: the top of the sphere */
+    m.userData.surface = { dy: s * 0.8, hw: s * 0.7, hd: s * 0.55, kind: "rock" };
+    m.userData.climbable = true;
   }
 }
 

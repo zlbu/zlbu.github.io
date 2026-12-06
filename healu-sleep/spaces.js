@@ -23,9 +23,9 @@ export { SPACE_ORDER, SPACE_META };
 
 export const ARENA = 52.0;              // how far you can walk from the middle
 const SPAWN = new THREE.Vector3(0, 0, 10.0);
-/* nineteen cloud-and-fire pillars stand in every room, one for each other
-   place, on two rings out in the plaza (space3d.js owns the exact slots).
-   Any two of them are at least fourteen metres apart. */
+/* ten cloud-and-fire pillars stand in every room, drawn at random from the
+   nineteen other places, on two rings out in the plaza (space3d.js owns the
+   exact slots). Any two of them are at least eleven metres apart. */
 export const PORTAL_MIN_GAP = 11;      // the check in tools/verify_web.py
 
 /* three buildings, set loosely around the middle of a very wide plaza */
@@ -141,7 +141,10 @@ function bedNook(g, s, color = 0x7a5a4a) {
 }
 
 function table(g, x, z, r = 1.1, h = 0.95, color = 0x6a4a30) {
-  g.add(mesh(GEO.cyl, lam(color), x, h, z, r, 0.12, r));
+  const top = mesh(GEO.cyl, lam(color), x, h, z, r, 0.12, r);
+  g.add(top);
+  /* the tabletop is somewhere to climb up on */
+  top.userData.surface = { dy: 0.06, hw: r * 0.82, hd: r * 0.82, kind: "table" };
   g.add(mesh(GEO.cyl, lam(0x3a2a1e), x, h / 2, z, 0.16, h, 0.16));
 }
 
@@ -247,7 +250,9 @@ function desks(g, s) {
   g.add(mesh(GEO.box, lam(0x6a5a40), 0, 3.05, -s.d / 2 + 0.28, 4.7, 2.1, 0.1));
   for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
     const x = -1.9 + c * 1.9, z = -0.9 + r * 1.5;
-    g.add(mesh(GEO.box, lam(0x8a6a4a), x, 0.72, z, 1.2, 0.1, 0.8));
+    const desk = mesh(GEO.box, lam(0x8a6a4a), x, 0.72, z, 1.2, 0.1, 0.8);
+    g.add(desk);
+    desk.userData.surface = { dy: 0.05, hw: 0.52, hd: 0.34, kind: "desk" };
     g.add(mesh(GEO.box, lam(0x3a3a36), x, 0.36, z, 0.1, 0.72, 0.7));
     g.add(mesh(GEO.box, lam(0x3a5a6a), x, 1.0, z + 0.5, 0.6, 0.5, 0.08));
   }
@@ -260,6 +265,21 @@ function kitchen(g, s) {
   }
   table(g, -1.0, 1.2, 1.0);
   chairs(g, -1.0, 1.2);
+}
+
+/* one school desk you can stand on: a top, a pedestal, a chair */
+function desk(g, x, z, rotY = 0) {
+  const d = new THREE.Group();
+  d.position.set(x, 0, z);
+  d.rotation.y = rotY;
+  const top = mesh(GEO.box, lam(0x8f6e4c), 0, 0.72, 0, 1.2, 0.1, 0.8);
+  d.add(top);
+  top.userData.surface = { dy: 0.05, hw: 0.52, hd: 0.34, kind: "desk" };
+  d.add(mesh(GEO.box, lam(0x3a3a36), 0, 0.36, 0, 0.1, 0.72, 0.7));
+  d.add(mesh(GEO.box, lam(0x3a5a6a), 0, 1.0, 0.5, 0.6, 0.5, 0.08));
+  d.add(mesh(GEO.box, lam(0x6a5a40), 0, 0.45, 1.0, 0.7, 0.08, 0.7));
+  d.add(mesh(GEO.box, lam(0x6a5a40), 0, 0.75, 1.3, 0.7, 0.6, 0.08));
+  g.add(d);
 }
 
 /* ------------------------------------------------------------ weather & glow */
@@ -750,7 +770,12 @@ function buildSchool() {
       floorTex: TEX.plank(), floorColor: 0x9aa4ac, windows: 2, windowGlow: 0xffe0b0, innerColor: 0xfff0d0, innerPower: 14,
       furnish: (grp, s) => { desks(grp, s); grp.add(mesh(GEO.box, lam(0x6a5a40), 0, 0.85, 1.6, 2.2, 1.2, 1.0)); } },
     left: { name: "Library Annex", wall: 0x7a7468, roof: "flat", roofColor: 0x3a3a36, floorColor: 0x4a4a44,
-      furnish: (grp, s) => { shelves(grp, s, TEX.books()); table(grp, 0, 0.6, 1.1); candle(grp, 0, 1.2, 0.6, 0xffe0b0, 0.09, true); } },
+      furnish: (grp, s) => {
+        shelves(grp, s, TEX.books());
+        table(grp, 0, -0.4, 1.1);
+        candle(grp, 0, 0.2, -0.4, 0xffe0b0, 0.09, true);
+        for (let i = 0; i < 3; i++) desk(grp, -1.7 + i * 1.7, 1.4, Math.PI);
+      } },
     right: { name: "Gym Store", wall: 0x6a6a62, roof: "gable", roofRise: 1.2, windows: 1, floorColor: 0x4a4a44,
       furnish: (grp, s) => {
         for (let i = 0; i < 5; i++) grp.add(mesh(GEO.sph, lam(i % 2 ? 0xc98a5a : 0x8aa4c8), -1.6 + i * 0.8, 0.45, -1.4, 0.4, 0.4, 0.4));
@@ -1319,8 +1344,8 @@ export function buildSpace(id) {
   }
   // the K-Pop Demon Hunters place that lives in this room
   built.landmark = addLandmark(built.group, id, built.updaters);
-  // camp cot, day bed, hammock, tent and treehouse, scattered across the plaza
-  built.sleepSpots = addSleepSpots(built.group, built.updaters, Math.max(0, SPACE_ORDER.indexOf(id)));
+  // camp cot, day bed, hammock, tent, boulders and treehouse, scattered across the plaza
+  built.sleepSpots = addSleepSpots(built.group, built.updaters, Math.max(0, SPACE_ORDER.indexOf(id)), built.buildings || []);
   built.colliders = built.colliders || [];
   // gather the colliders of every building
   built.boxes = (built.buildings || []).map((b) => ({ x: b.x, z: b.z, hw: b.hw, hd: b.hd }));

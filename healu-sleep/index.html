@@ -175,10 +175,16 @@
     </div>
   </div>
 
-  <p class="room3d-hint" id="room3d-hint">Tap the ground to walk · drag to look · touch a pillar, a guide or a shopkeeper</p>
+  <p class="room3d-hint" id="room3d-hint">Joystick or tap the ground to walk · drag to look · beds, rocks and tables take you up</p>
   <p class="room3d-sub" id="room3d-hz">432 Hz · Breathing amber light</p>
 
+  <p class="room3d-bedhint" id="room3d-bedhint" hidden></p>
+
   <div class="room3d-beacons" id="room3d-beacons" aria-label="Teleport pillars around you"></div>
+
+  <div class="room3d-stick" id="room3d-stick" aria-label="Walk with the joystick">
+    <span class="stick-knob" id="room3d-knob"></span>
+  </div>
 
   <section class="chat collapsed" id="chat" aria-label="Room chat">
     <header>
@@ -260,7 +266,7 @@
       <p class="shop-note" id="shop-note"></p>
     </div>
     <div id="shop-pane-travel" hidden>
-      <p class="modal-lead">Twenty places, and in each one nineteen cloud-and-fire pillars — one for every other place. Step into one to travel, or pick a place from the map.</p>
+      <p class="modal-lead">Twenty places, and in each room ten cloud-and-fire pillars — drawn fresh from the nineteen other places each visit. Step into one to travel, or pick a place from the map.</p>
       <button class="btn primary wide" id="shop-map" type="button">Open the place map</button>
     </div>
   </div>
@@ -291,6 +297,21 @@
       <button class="btn ghost" id="guide-shop" type="button">Cozy shop</button>
       <button class="btn primary" id="guide-travel" type="button">Travel there</button>
       <button class="btn quiet" id="guide-close" type="button">Stay</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------ the cloud posts -->
+<dialog class="modal small" id="portal-dialog" aria-labelledby="portal-title">
+  <div class="modal-inner">
+    <p class="modal-kicker">The officer of the cloud posts</p>
+    <h2 id="portal-title"><span id="portal-name">Cloud posts</span></h2>
+    <p class="guide-sub" id="portal-sub">Meditation Room · 10 pillars here · 20 places</p>
+    <p class="modal-lead" id="portal-line">Ten cloud-and-fire pillars stand where the plaza meets the trees.</p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="portal-shop" type="button">Cozy shop</button>
+      <button class="btn primary" id="portal-map" type="button">Where to?</button>
+      <button class="btn quiet" id="portal-close" type="button">Stay</button>
     </div>
   </div>
 </dialog>

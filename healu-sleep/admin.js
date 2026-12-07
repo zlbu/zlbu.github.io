@@ -17,9 +17,18 @@ function setOwner(on) {
   try { on ? localStorage.setItem(FLAG, "1") : localStorage.removeItem(FLAG); } catch (e) { /* ignore */ }
 }
 
+/* The counter's day key follows the owner's day (Seoul), not the visitor's, so
+   "today" in the owner's badge means the owner's today wherever the page is read. */
 function today() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  try {
+    const s = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit"
+    }).format(new Date());
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  } catch (e) { /* ignore */ }
+  const d = new Date(Date.now() + 9 * 3600 * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
 }
 
 function loadStats() {
@@ -92,6 +101,83 @@ export const ownerStats = {
   snapshot() { return loadStats(); }
 };
 
+/* ------------------------------------------------------------ the owner's badge
+   Today and all-time visitors, read from the same public counter the dashboard
+   reads (abacus.jasoncameron.dev · healu-sleep-zlbu). Only the owner sees it, and
+   only the owner's browser ever polls it: for everyone else it stays `hidden` and
+   no request leaves the page. Clicking it opens the owner dashboard. */
+
+const BADGE_MS = 45000;
+
+function fmt(n) {
+  return typeof n === "number" && isFinite(n)
+    ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+    : "—";
+}
+
+function paintBadges(todayN, totalN) {
+  const tt = fmt(todayN), nt = fmt(totalN);
+  const local = typeof todayN !== "number" || typeof totalN !== "number";
+  const label = "Owner visitors — today " + (tt === "—" ? "not loaded" : tt) +
+    ", total " + (nt === "—" ? "not loaded" : nt) + ". Open the owner dashboard.";
+  document.querySelectorAll(".owner-visits").forEach((el) => {
+    const a = el.querySelector('[data-ov="today"]');
+    const b = el.querySelector('[data-ov="total"]');
+    if (a) a.textContent = tt;
+    if (b) b.textContent = nt;
+    el.classList.toggle("is-local", local);
+    el.setAttribute("aria-label", label);
+    el.title = label;
+  });
+}
+
+let badgeBusy = false;
+let badgeTimer = 0;
+
+async function refreshBadge() {
+  if (!ownerMode() || badgeBusy) return;
+  badgeBusy = true;
+  try {
+    const t = await read("total");
+    await new Promise((r) => setTimeout(r, 700));   /* the free counter likes a breath between reads */
+    const d = await read("day-" + today());
+    if (typeof t === "number") remote.total = t;
+    if (typeof d === "number") remote.today = d;
+    remote.at = Date.now();
+    paintBadges(remote.today, remote.total);
+  } finally {
+    badgeBusy = false;
+  }
+}
+
+function startBadge() {
+  refreshBadge();
+  if (!badgeTimer) {
+    badgeTimer = setInterval(() => { if (!document.hidden) refreshBadge(); }, BADGE_MS);
+  }
+}
+
+function stopBadge() {
+  if (badgeTimer) { clearInterval(badgeTimer); badgeTimer = 0; }
+}
+
+/* keeps the room pill just under the teleport bar (the toolbar's height moves
+   when its buttons wrap, so app.js asks for this on every re-measure) */
+export function placeOwnerBadge() {
+  const badge = document.getElementById("owner-visits-room");
+  if (!badge) return;
+  const bar = document.getElementById("room3d-beacons");
+  const bottom = bar && bar.offsetParent ? bar.getBoundingClientRect().bottom : 0;
+  badge.style.top = Math.round((bottom || 84) + 6) + "px";
+}
+
+function applyOwner() {
+  const on = ownerMode();
+  paintOwnerDot();
+  document.querySelectorAll(".owner-visits").forEach((el) => { el.hidden = !on; });
+  if (on) { placeOwnerBadge(); startBadge(); } else { stopBadge(); }
+}
+
 /* ------------------------------------------------------------ dashboard */
 
 let space3dRef = null;
@@ -111,6 +197,7 @@ export function initOwner({ space3d, net, audio, info }) {
     if (params.get("admin") === ADMIN_TOKEN) {
       setOwner(true);
       sessionStorage.setItem(SESSION, "1");
+      applyOwner();
       setTimeout(() => openOwner(true), 900);
     }
   } catch (e) { /* ignore */ }
@@ -127,14 +214,15 @@ export function initOwner({ space3d, net, audio, info }) {
         taps = 0;
         e.preventDefault();
         setOwner(true);
+        applyOwner();
         openOwner(true);
       }
     });
   }
 
-  paintOwnerDot();
   bind();
-  reflect();
+  applyOwner();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshBadge(); });
 }
 
 function paintOwnerDot() {
@@ -144,12 +232,15 @@ function paintOwnerDot() {
 }
 
 function bind() {
+  document.querySelectorAll(".owner-visits").forEach((el) => {
+    el.addEventListener("click", () => openOwner(false));
+  });
   const dlg = document.getElementById("owner-dialog");
   if (!dlg) return;
   document.getElementById("owner-close")?.addEventListener("click", () => dlg.close());
   document.getElementById("owner-lock")?.addEventListener("click", () => {
     setOwner(false);
-    paintOwnerDot();
+    applyOwner();
     dlg.close();
   });
   document.getElementById("owner-refresh")?.addEventListener("click", () => fill(true));
@@ -186,7 +277,13 @@ async function fill(withNetwork) {
     const t = await read("total");
     await new Promise((r) => setTimeout(r, 900));
     const dd = await read("day-" + d);
-    remote = { total: t, today: dd, enters: localEnters(s), at: Date.now() };
+    remote = {
+      total: typeof t === "number" ? t : remote.total,
+      today: typeof dd === "number" ? dd : remote.today,
+      enters: localEnters(s),
+      at: Date.now()
+    };
+    paintBadges(remote.today, remote.total);
   }
   const remoteTotal = remote.total, remoteToday = remote.today, remoteEnters = remote.enters;
 

@@ -41,6 +41,12 @@
       </button>
       <button class="ghost-btn" id="install-btn" hidden>Install</button>
       <button class="ghost-btn" id="about-btn" aria-haspopup="dialog">About</button>
+      <button class="owner-visits" id="owner-visits" type="button" hidden aria-label="Visitor counter">
+        <span class="ov-mark" aria-hidden="true"></span>
+        <span class="ov"><span class="ov-k">Today</span><b data-ov="today">—</b></span>
+        <span class="ov-sep" aria-hidden="true"></span>
+        <span class="ov"><span class="ov-k">Total</span><b data-ov="total">—</b></span>
+      </button>
     </div>
   </header>
 
@@ -180,6 +186,13 @@
       <button class="glass-btn" id="room3d-map" aria-label="All places">Places</button>
     </div>
   </div>
+
+  <button class="owner-visits room" id="owner-visits-room" type="button" hidden aria-label="Visitor counter">
+    <span class="ov-mark" aria-hidden="true"></span>
+    <span class="ov"><span class="ov-k">Today</span><b data-ov="today">—</b></span>
+    <span class="ov-sep" aria-hidden="true"></span>
+    <span class="ov"><span class="ov-k">Total</span><b data-ov="total">—</b></span>
+  </button>
 
   <p class="room3d-hint" id="room3d-hint">Joystick or tap the ground to walk · drag to look · beds, rocks and tables take you up</p>
   <p class="room3d-sub" id="room3d-hz">432 Hz · Breathing amber light</p>

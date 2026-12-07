@@ -6,7 +6,7 @@
    fix deployed that afternoon never reached them. The shell is network-first now
    (with the cache as the offline fallback), so the next open after a release runs
    the new code. Audio stays cache-first so loops are instant and work offline. */
-const VERSION = "healu-v12";
+const VERSION = "healu-v13";
 const SHELL = [
   "./",
   "index.html",

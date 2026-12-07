@@ -1,7 +1,7 @@
 /* Healu Sleep — home screen, seamless audio engine, rooms, chat and shop. */
 
 import { SPACE_ORDER, SPACE_META } from "./meta.js";
-import { ownerStats, initOwner, openOwner } from "./admin.js";
+import { ownerStats, initOwner, openOwner, placeOwnerBadge } from "./admin.js";
 import { CATEGORIES, ALL_ITEMS, ITEM_BY_ID, ownedSkus, markOwned, ownsItem, loadEquip, saveEquip, startPurchase, hasBillingBridge, PLAY_URL } from "./shop.js";
 import { loadPoints, savePoints, recordNight, recordPurchase, resetPoints, dayKey } from "./points.js";
 
@@ -1056,6 +1056,7 @@ function placeBeacons() {
   watchToolbar(top);
   const y = top.getBoundingClientRect().bottom + 4;
   bar.style.top = Math.round(y) + "px";
+  placeOwnerBadge();
 }
 
 /* the toolbar can grow after we measured it (the Push button appears, the title
@@ -1068,6 +1069,7 @@ function watchToolbar(top) {
     const bar = $("#room3d-beacons");
     if (!t || !bar || !bar.offsetParent) return;
     bar.style.top = Math.round(t.getBoundingClientRect().bottom + 4) + "px";
+    placeOwnerBadge();
   });
   topObserver.observe(top);
 }

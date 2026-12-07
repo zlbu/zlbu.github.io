@@ -717,6 +717,71 @@ body.dim #scene { filter: brightness(0.5); }
   .shop-item .item-art { flex-basis: 52px; height: 52px; }
 }
 
+/* ------------------------------------------------------------ owner visit badge
+   The owner's own numbers, and nobody else's: hidden unless the owner flag is on.
+   Two placements share the one look — the header on the landing page, and a pill
+   floating under the teleport bar inside the 3D room (positioned by admin.js). */
+.owner-visits {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: inherit; font-size: 10.5px; letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: #ffeccd;
+  padding: 6px 12px; border-radius: 999px;
+  border: 1px solid rgba(240, 217, 168, 0.34);
+  background: linear-gradient(158deg, rgba(240, 217, 168, 0.14), rgba(255, 255, 255, 0.035));
+  backdrop-filter: blur(18px) saturate(1.2);
+  cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+.owner-visits[hidden] { display: none; }
+.owner-visits:hover { border-color: rgba(240, 217, 168, 0.6); transform: translateY(-1px); }
+.owner-visits .ov-mark {
+  width: 6px; height: 6px; border-radius: 50%; flex: 0 0 6px;
+  background: #f0d9a8; box-shadow: 0 0 8px rgba(240, 217, 168, 0.75);
+}
+.owner-visits .ov-k {
+  font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase;
+  color: rgba(255, 236, 205, 0.6);
+}
+.owner-visits b { font-weight: 600; font-size: 12.5px; letter-spacing: 0.01em; color: #fff4e2; }
+.owner-visits .ov { display: inline-flex; align-items: baseline; gap: 5px; }
+.owner-visits .ov-sep { width: 1px; height: 10px; flex: 0 0 1px; background: rgba(240, 217, 168, 0.26); }
+.owner-visits.is-local { border-style: dashed; }
+.owner-visits.is-local b { color: rgba(255, 244, 226, 0.62); }
+
+.owner-visits.room {
+  position: absolute; right: 12px; z-index: 50;
+  top: calc(96px + env(safe-area-inset-top));
+  font-size: 10px; padding: 4px 10px;
+  background: rgba(12, 9, 20, 0.62);
+  border-color: rgba(240, 217, 168, 0.28);
+}
+.owner-visits.room b { font-size: 11.5px; }
+
+/* a phone header cannot hold "Today 10 · Total 334" on one line beside the brand:
+   the two numbers stack into two short rows, each with its own tiny label. If even
+   that does not fit (a 360-wide phone), the row wraps and the pill sits under the
+   avatar chip, still hard against the right edge. */
+@media (max-width: 560px) {
+  .topbar-right { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
+  .owner-visits {
+    flex-direction: column; align-items: flex-start; gap: 0;
+    padding: 4px 8px; border-radius: 14px;
+  }
+  .owner-visits .ov-mark, .owner-visits .ov-sep { display: none; }
+  .owner-visits .ov { gap: 3px; line-height: 1.2; }
+  .owner-visits .ov-k { display: inline; font-size: 7px; letter-spacing: 0.1em; }
+  .owner-visits b { font-size: 10.5px; }
+
+  /* inside the room the pill keeps one line: nothing sits beside it */
+  .owner-visits.room {
+    flex-direction: row; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px;
+  }
+  .owner-visits.room .ov-mark, .owner-visits.room .ov-sep { display: block; }
+  .owner-visits.room .ov-k { font-size: 8px; }
+  .owner-visits.room b { font-size: 11px; }
+}
+
 /* ------------------------------------------------------------ owner dashboard */
 .owner-dot {
   font: inherit; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;

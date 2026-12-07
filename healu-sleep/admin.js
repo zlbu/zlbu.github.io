@@ -184,7 +184,7 @@ export function placeOwnerBadge() {
   if (!badge) return;
   const bar = document.getElementById("room3d-beacons");
   const bottom = bar && bar.offsetParent ? bar.getBoundingClientRect().bottom : 0;
-  badge.style.top = Math.round((bottom || 84) + 6) + "px";
+  badge.style.top = Math.round((bottom || 84) + 10) + "px";
 }
 
 function applyOwner() {

@@ -1612,14 +1612,21 @@ function bindUI() {
   });
 
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tickTimer(); });
-  $("#install-btn").addEventListener("click", () => requestInstall());
-  $("#share-btn").addEventListener("click", () => shareApp());
+  const installPill = $("#install-btn");
+  const sharePill = $("#share-btn");
+  if (installPill) installPill.addEventListener("click", () => requestInstall());
+  if (sharePill) sharePill.addEventListener("click", () => shareApp());
+  $("#install-card").addEventListener("click", () => requestInstall());
+  $("#share-card").addEventListener("click", () => shareApp());
   $("#install-close").addEventListener("click", closeInstallHint);
   $("#install-copy").addEventListener("click", () => copyShareLink("Link copied — paste it into Safari's address bar."));
   const installDlg = $("#install-dialog");
   installDlg.addEventListener("click", (e) => { if (e.target === installDlg) closeInstallHint(); });
   const here = platform();
-  if (here.standalone || here.nativeApp) $("#install-btn").hidden = true;
+  if (installPill) installPill.hidden = here.standalone || here.nativeApp;
+  // the big install card only makes sense in a browser — the Android app is already installed
+  if (here.nativeApp) $("#install-card").hidden = true;
+  markInstalled(here.standalone);
 }
 
 function saveMix() {
@@ -1634,6 +1641,7 @@ window.addEventListener("beforeinstallprompt", (e) => {
 window.addEventListener("appinstalled", () => {
   deferredPrompt = null;
   const b = $("#install-btn"); if (b) b.hidden = true;
+  markInstalled(true);
   toast("Healu Sleep is on your Home screen now.");
 });
 
@@ -1665,10 +1673,29 @@ async function requestInstall() {
     deferredPrompt.prompt();
     const choice = await deferredPrompt.userChoice.catch(() => null);
     deferredPrompt = null;
-    if (choice && choice.outcome === "accepted") $("#install-btn").hidden = true;
+    if (choice && choice.outcome === "accepted") {
+      const b = $("#install-btn"); if (b) b.hidden = true;
+      markInstalled(true);
+    }
     return;
   }
   openInstallHint();
+}
+
+/* the top card answers on its own: once the app sits on the Home screen the
+   title says so instead of asking again */
+function markInstalled(on) {
+  const card = $("#install-card");
+  if (!card) return;
+  card.classList.toggle("is-installed", !!on);
+  const title = $("#install-card-title");
+  const sub = $("#install-card-sub");
+  if (title) title.textContent = on ? "Installed on Home Screen" : "Add to Home Screen";
+  if (sub) {
+    sub.textContent = on
+      ? "You are in the app — it opens full screen, no address bar"
+      : "Opens full screen like an app, no address bar";
+  }
 }
 
 function openInstallHint() {
@@ -1759,7 +1786,12 @@ async function shareApp() {
       if (err && err.name === "AbortError") return;
     }
   }
-  copyShareLink("Link copied — paste it anywhere you like.");
+  const ok = await copyShareLink("Link copied — paste it anywhere you like.");
+  const card = $("#share-card");
+  if (ok && card) {
+    card.classList.add("is-copied");
+    setTimeout(() => card.classList.remove("is-copied"), 2600);
+  }
 }
 
 async function copyShareLink(message) {
@@ -1784,6 +1816,7 @@ async function copyShareLink(message) {
     ta.remove();
   }
   toast(ok ? message : `Copy is blocked here — the link is ${APP_URL}`, ok ? 4200 : 7000);
+  return ok;
 }
 
 /* ------------------------------------------------------------ native bridge */

@@ -204,6 +204,83 @@ body.playing .play-orb { animation: orbPulse 6s ease-in-out infinite; }
 }
 .chip.active { border-color: rgba(255, 211, 182, 0.6); background: rgba(255, 211, 182, 0.16); }
 
+/* ------------------------------------------------------------ get the app
+   Two wide cards under the quick chips, the way the hub's home screen carries
+   them: an emerald one for the Home screen install, a gold one for the link. */
+.get-app {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  max-width: 560px;
+}
+.get-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 18px;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  backdrop-filter: blur(16px) saturate(1.15);
+  transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.get-card:active { transform: scale(0.99); }
+.get-card[hidden] { display: none; }
+.get-ico {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+.get-ico svg { width: 19px; height: 19px; }
+.get-txt { display: grid; gap: 3px; min-width: 0; }
+.get-txt b { font-size: 14px; font-weight: 650; letter-spacing: 0.01em; }
+.get-txt small { font-size: 11.5px; line-height: 1.5; }
+
+.get-card.install {
+  border: 1px solid rgba(150, 236, 195, 0.52);
+  background: linear-gradient(100deg, rgba(122, 226, 176, 0.2), rgba(122, 226, 176, 0.06) 58%, rgba(22, 18, 34, 0.6));
+  box-shadow: 0 16px 40px -26px rgba(122, 226, 176, 0.65), inset 0 1px 0 rgba(214, 255, 236, 0.16);
+}
+.get-card.install:hover {
+  border-color: rgba(160, 244, 205, 0.82);
+  background: linear-gradient(100deg, rgba(122, 226, 176, 0.28), rgba(122, 226, 176, 0.1) 58%, rgba(28, 24, 42, 0.72));
+}
+.get-card.install .get-ico { background: rgba(126, 232, 186, 0.2); color: #9df0c6; }
+.get-card.install .get-txt b { color: #d9f8e8; }
+.get-card.install .get-txt small { color: #a3cbb8; }
+.get-card.install.is-installed {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(22, 18, 34, 0.6);
+  box-shadow: none;
+}
+.get-card.install.is-installed .get-ico { background: rgba(255, 255, 255, 0.08); color: var(--mint); }
+.get-card.install.is-installed .get-txt b { color: var(--ink); }
+.get-card.install.is-installed .get-txt small { color: var(--faint); }
+
+.get-card.share {
+  border: 1px solid rgba(240, 217, 168, 0.46);
+  background: linear-gradient(100deg, rgba(240, 217, 168, 0.18), rgba(240, 217, 168, 0.05) 58%, rgba(22, 18, 34, 0.6));
+  box-shadow: 0 16px 40px -26px rgba(240, 217, 168, 0.55), inset 0 1px 0 rgba(255, 244, 219, 0.14);
+}
+.get-card.share:hover {
+  border-color: rgba(246, 228, 186, 0.78);
+  background: linear-gradient(100deg, rgba(240, 217, 168, 0.26), rgba(240, 217, 168, 0.09) 58%, rgba(28, 24, 42, 0.72));
+}
+.get-card.share .get-ico { background: rgba(240, 217, 168, 0.18); color: #f7e5b8; }
+.get-card.share .get-txt b { color: #fff2d6; }
+.get-card.share .get-txt small { color: #c6b48f; }
+.get-card.share.is-copied {
+  border-color: rgba(150, 236, 195, 0.6);
+  background: linear-gradient(100deg, rgba(122, 226, 176, 0.18), rgba(22, 18, 34, 0.6));
+}
+
 /* ------------------------------------------------------------ rail */
 .space-rail {
   display: flex;
@@ -741,6 +818,11 @@ body.dim #scene { filter: brightness(0.5); }
   .chip-name { max-width: 74px; }
   .tool-btn { padding: 7px 11px; font-size: 12.5px; }
   .topbar-tools .ghost-btn { padding: 7px 11px; font-size: 12.5px; }
+  .get-card { padding: 13px 14px; gap: 11px; border-radius: 16px; }
+  .get-ico { flex-basis: 32px; width: 32px; height: 32px; border-radius: 10px; }
+  .get-ico svg { width: 17px; height: 17px; }
+  .get-txt b { font-size: 13.5px; }
+  .get-txt small { font-size: 11px; }
   .stage { min-height: auto; padding-top: 30px; }
   .animal-grid { grid-template-columns: repeat(3, 1fr); }
   .chat { width: min(300px, 66vw); }

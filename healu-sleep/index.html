@@ -51,8 +51,6 @@
       </button>
     </div>
     <div class="topbar-tools">
-      <button class="ghost-btn tool-btn" id="install-btn" type="button" aria-haspopup="dialog">Install</button>
-      <button class="ghost-btn tool-btn" id="share-btn" type="button">Share</button>
       <button class="ghost-btn" id="about-btn" type="button" aria-haspopup="dialog">About</button>
     </div>
   </header>
@@ -97,6 +95,27 @@
           <button class="chip" id="map-btn">All 20 places</button>
           <button class="chip" id="mixer-jump">Mix layers</button>
           <button class="chip" id="timer-jump">Sleep timer</button>
+        </div>
+
+        <div class="get-app" aria-label="Install and share Healu Sleep">
+          <button class="get-card install" id="install-card" type="button" aria-haspopup="dialog">
+            <span class="get-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3.6v10.6m0 0 4.2-4.2M12 14.2 7.8 10M5 19.6h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="get-txt">
+              <b id="install-card-title">Add to Home Screen</b>
+              <small id="install-card-sub">Opens full screen like an app, no address bar</small>
+            </span>
+          </button>
+          <button class="get-card share" id="share-card" type="button">
+            <span class="get-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M10.2 13.8a4 4 0 0 0 5.6 0l2.3-2.3a4 4 0 0 0-5.6-5.6l-1.2 1.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M13.8 10.2a4 4 0 0 0-5.6 0l-2.3 2.3a4 4 0 0 0 5.6 5.6l1.2-1.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </span>
+            <span class="get-txt">
+              <b>Share Healu Sleep</b>
+              <small>Send this link to friends — opens the sleep room right away</small>
+            </span>
+          </button>
         </div>
       </div>
 

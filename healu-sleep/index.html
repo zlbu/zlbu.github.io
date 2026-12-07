@@ -8,13 +8,17 @@
 <meta name="description" content="Turn it on and fall asleep — sleep frequencies that soothe a restless night, a 3D room where other little animals drift off beside you, and sound that keeps playing with the screen off." />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icons/favicon.png" sizes="64x64" />
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="Healu Sleep" />
+<meta name="application-name" content="Healu Sleep" />
 <meta property="og:title" content="Healu Sleep" />
 <meta property="og:description" content="Turn it on and fall asleep: sleep frequencies, a 3D room, and sound that keeps playing with the screen off." />
-<meta property="og:image" content="icons/icon-512.png" />
+<meta property="og:image" content="https://zlbu.github.io/healu-sleep/icons/icon-512.png" />
+<meta property="og:url" content="https://zlbu.github.io/healu-sleep/" />
+<meta name="twitter:card" content="summary_large_image" />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-space="meditation">
@@ -34,19 +38,22 @@
       <span class="brand-text">Healu Sleep</span>
     </a>
     <div class="topbar-right">
-      <button class="avatar-chip" id="profile-btn" aria-haspopup="dialog" aria-label="Your character">
-        <span class="chip-art" id="profile-chip-art"></span>
-        <span class="chip-name" id="profile-chip-name">You</span>
-        <span class="chip-score" id="profile-chip-score" hidden></span>
-      </button>
-      <button class="ghost-btn" id="install-btn" hidden>Install</button>
-      <button class="ghost-btn" id="about-btn" aria-haspopup="dialog">About</button>
       <button class="owner-visits" id="owner-visits" type="button" hidden aria-label="Visitor counter">
         <span class="ov-mark" aria-hidden="true"></span>
         <span class="ov"><span class="ov-k">Today</span><b data-ov="today">—</b></span>
         <span class="ov-sep" aria-hidden="true"></span>
         <span class="ov"><span class="ov-k">Total</span><b data-ov="total">—</b></span>
       </button>
+      <button class="avatar-chip" id="profile-btn" aria-haspopup="dialog" aria-label="Your character">
+        <span class="chip-art" id="profile-chip-art"></span>
+        <span class="chip-name" id="profile-chip-name">You</span>
+        <span class="chip-score" id="profile-chip-score" hidden></span>
+      </button>
+    </div>
+    <div class="topbar-tools">
+      <button class="ghost-btn tool-btn" id="install-btn" type="button" aria-haspopup="dialog">Install</button>
+      <button class="ghost-btn tool-btn" id="share-btn" type="button">Share</button>
+      <button class="ghost-btn" id="about-btn" type="button" aria-haspopup="dialog">About</button>
     </div>
   </header>
 
@@ -301,6 +308,23 @@
     <div class="modal-actions">
       <a class="btn ghost" id="play-link" href="https://play.google.com/store/apps/details?id=kr.co.healusleep.app" target="_blank" rel="noopener">Open Google Play</a>
       <button class="btn primary" id="play-close" type="button">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ------------------------------------------------------------ install hint
+     iPhone and in-app browsers never fire beforeinstallprompt, so the Install
+     button walks them through the two taps Safari and Chrome do have. -->
+<dialog class="modal small install" id="install-dialog" aria-labelledby="install-title">
+  <div class="modal-inner">
+    <p class="modal-kicker">Home screen</p>
+    <h2 id="install-title">Add Healu Sleep to your Home screen</h2>
+    <p class="modal-lead" id="install-lead">Safari keeps this on your phone as an app — full screen, no address bar, and your room opens straight away.</p>
+    <ol class="install-steps" id="install-steps"></ol>
+    <p class="modal-lead soft" id="install-note"></p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="install-copy" type="button">Copy link</button>
+      <button class="btn primary" id="install-close" type="button">Got it</button>
     </div>
   </div>
 </dialog>

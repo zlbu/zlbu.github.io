@@ -1612,13 +1612,14 @@ function bindUI() {
   });
 
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tickTimer(); });
-  $("#install-btn").addEventListener("click", async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
-    $("#install-btn").hidden = true;
-  });
+  $("#install-btn").addEventListener("click", () => requestInstall());
+  $("#share-btn").addEventListener("click", () => shareApp());
+  $("#install-close").addEventListener("click", closeInstallHint);
+  $("#install-copy").addEventListener("click", () => copyShareLink("Link copied — paste it into Safari's address bar."));
+  const installDlg = $("#install-dialog");
+  installDlg.addEventListener("click", (e) => { if (e.target === installDlg) closeInstallHint(); });
+  const here = platform();
+  if (here.standalone || here.nativeApp) $("#install-btn").hidden = true;
 }
 
 function saveMix() {
@@ -1629,8 +1630,161 @@ let deferredPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  if (!(window.HealuNative && window.HealuNative.postState)) $("#install-btn").hidden = false;
 });
+window.addEventListener("appinstalled", () => {
+  deferredPrompt = null;
+  const b = $("#install-btn"); if (b) b.hidden = true;
+  toast("Healu Sleep is on your Home screen now.");
+});
+
+/* ------------------------------------------------------------ install & share
+   Chrome hands over a prompt; iPhone Safari and every in-app browser never will,
+   so there the Install button teaches the two taps that do exist. */
+const APP_URL = "https://zlbu.github.io/healu-sleep/";
+const APP_TITLE = "Healu Sleep";
+const APP_TEXT = "Turn it on and fall asleep — sleep frequencies for a restless night, a 3D room of quiet places, and sound that keeps playing with the screen off.";
+const GLYPH_SHARE = '<span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 14.5V4.2m0 0 3.2 3.2M12 4.2 8.8 7.4M6.4 11.2v7.1c0 .9.7 1.6 1.6 1.6h8c.9 0 1.6-.7 1.6-1.6v-7.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+const GLYPH_MENU = '<span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.4" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="18.6" r="1.5" fill="currentColor"/></svg></span>';
+
+function platform() {
+  const ua = navigator.userAgent || "";
+  const iOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps|everytimeapp|Snapchat|Twitter/i.test(ua);
+  const otherIOSBrowser = /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  const android = /Android/i.test(ua);
+  let standalone = false;
+  try {
+    standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  } catch (e) { /* ignore */ }
+  const nativeApp = !!(window.HealuNative && window.HealuNative.postState);
+  return { ua, iOS, inApp, otherIOSBrowser, android, standalone, nativeApp };
+}
+
+async function requestInstall() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice.catch(() => null);
+    deferredPrompt = null;
+    if (choice && choice.outcome === "accepted") $("#install-btn").hidden = true;
+    return;
+  }
+  openInstallHint();
+}
+
+function openInstallHint() {
+  const p = platform();
+  const title = $("#install-title");
+  const lead = $("#install-lead");
+  const steps = $("#install-steps");
+  const note = $("#install-note");
+  const copy = $("#install-copy");
+  let t = "Add Healu Sleep to your Home screen";
+  let l = "Safari keeps this on your phone as an app — full screen, no address bar, and your room opens straight away.";
+  let s = [];
+  let n = "Open it from the new icon on your Home screen — that copy runs full screen and keeps the sound going with the screen off.";
+  let showCopy = false;
+
+  if (p.standalone) {
+    t = "Healu Sleep is already on your Home screen";
+    l = "You are reading this inside the installed app — no address bar, and the sound keeps going with the screen off.";
+    n = "";
+  } else if (p.inApp) {
+    t = "Open this page in Safari first";
+    l = "You are inside another app's browser (KakaoTalk, Instagram, Facebook…). On iPhone only Safari can put Healu Sleep on the Home screen, so open this page there first.";
+    s = [
+      `Tap ${GLYPH_MENU} or the share icon at the top of this screen.`,
+      "Tap <b>Open in Safari</b>.",
+      `In Safari, tap ${GLYPH_SHARE} → <b>Add to Home Screen</b> → <b>Add</b>.`,
+    ];
+    n = "Nothing on the next screen? Copy the link below and paste it into Safari's address bar.";
+    showCopy = true;
+  } else if (p.iOS && !p.otherIOSBrowser) {
+    s = [
+      `Tap the Share button at the bottom of Safari ${GLYPH_SHARE}.`,
+      "Scroll down and tap <b>Add to Home Screen</b>.",
+      "Tap <b>Add</b> at the top right.",
+    ];
+    showCopy = true;
+  } else if (p.iOS) {
+    t = "Open Healu Sleep in Safari";
+    l = "This is an iPhone browser other than Safari, and only Safari can add apps to the Home screen.";
+    s = [
+      "Copy the link below.",
+      "Open <b>Safari</b> and paste it into the address bar.",
+      `Tap ${GLYPH_SHARE} → <b>Add to Home Screen</b> → <b>Add</b>.`,
+    ];
+    n = "";
+    showCopy = true;
+  } else if (p.android) {
+    l = "Chrome keeps this on your phone as an app — full screen, no address bar.";
+    s = [
+      `Tap the ${GLYPH_MENU} menu at the top right of Chrome.`,
+      "Tap <b>Add to Home screen</b> (or <b>Install app</b>).",
+      "Tap <b>Add</b> / <b>Install</b>.",
+    ];
+    showCopy = true;
+  } else {
+    l = "In Chrome or Edge, use the install icon at the right end of the address bar — Healu Sleep then opens like an app, full screen.";
+    s = [
+      "Look for the install icon at the right end of the address bar.",
+      "Click <b>Install</b>.",
+    ];
+    n = "On Safari for Mac: File → Add to Dock.";
+    showCopy = true;
+  }
+
+  title.textContent = t;
+  lead.textContent = l;
+  steps.innerHTML = s.map((x) => `<li>${x}</li>`).join("");
+  steps.hidden = s.length === 0;
+  note.textContent = n;
+  note.hidden = !n;
+  copy.hidden = !showCopy;
+  const dlg = $("#install-dialog");
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+
+function closeInstallHint() {
+  const dlg = $("#install-dialog");
+  if (typeof dlg.close === "function") dlg.close(); else dlg.removeAttribute("open");
+}
+
+async function shareApp() {
+  const data = { title: APP_TITLE, text: APP_TEXT, url: APP_URL };
+  if (navigator.share) {
+    try {
+      await navigator.share(data);
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+  }
+  copyShareLink("Link copied — paste it anywhere you like.");
+}
+
+async function copyShareLink(message) {
+  let ok = false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(APP_URL);
+      ok = true;
+    }
+  } catch (err) { ok = false; }
+  if (!ok) {
+    const ta = document.createElement("textarea");
+    ta.value = APP_URL;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.left = "-9999px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+    ta.remove();
+  }
+  toast(ok ? message : `Copy is blocked here — the link is ${APP_URL}`, ok ? 4200 : 7000);
+}
 
 /* ------------------------------------------------------------ native bridge */
 const isNative = !!(window.HealuNative && window.HealuNative.postState);

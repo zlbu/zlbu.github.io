@@ -69,15 +69,19 @@ body.in-room #scene { filter: blur(18px) brightness(0.5); }
 /* ------------------------------------------------------------ top bar */
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px 12px;
   padding: 4px 2px 14px;
 }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
 .brand-mark { width: 30px; height: 30px; filter: drop-shadow(0 4px 14px rgba(251, 227, 196, 0.35)); }
 .brand-text { font-size: 15px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 248, 240, 0.92); }
-.topbar-right { display: flex; align-items: center; gap: 8px; }
+.topbar-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+/* the one home for Install · Share · About: beside the avatar on a wide screen,
+   on their own right-aligned row on a phone (see the 560px block below) */
+.topbar-tools { display: flex; align-items: center; gap: 8px; }
+.tool-btn { padding: 8px 13px; }
 
 .ghost-btn, .avatar-chip {
   font: inherit;
@@ -551,6 +555,31 @@ dialog.modal.small .modal-inner { width: min(440px, 92vw); }
 .modal-lead.soft { color: var(--faint); }
 .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 
+/* install hint — numbered taps with the iOS share glyph */
+.install-steps {
+  margin: 0 0 16px; padding: 0; list-style: none;
+  counter-reset: step; display: grid; gap: 11px;
+}
+.install-steps li {
+  counter-increment: step; position: relative; padding-left: 34px;
+  font-size: 13.5px; line-height: 1.55; color: var(--muted);
+}
+.install-steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 0;
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 11px; font-weight: 600; color: #1a1424;
+  background: linear-gradient(160deg, #FBE3C4, #C9A6E0);
+}
+.install-steps li b { color: #fff6ea; font-weight: 600; }
+.install-steps .glyph {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.6em; height: 1.6em; margin: 0 2px; vertical-align: -0.42em;
+  border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+}
+.install-steps .glyph svg { width: 0.95em; height: 0.95em; }
+#install-note[hidden], #install-copy[hidden] { display: none; }
+
 .field { display: block; margin-bottom: 16px; }
 .field span { display: block; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); margin-bottom: 7px; }
 .field input {
@@ -710,6 +739,8 @@ body.dim #scene { filter: brightness(0.5); }
 @media (max-width: 420px) {
   .brand-text { font-size: 12.5px; letter-spacing: 0.1em; }
   .chip-name { max-width: 74px; }
+  .tool-btn { padding: 7px 11px; font-size: 12.5px; }
+  .topbar-tools .ghost-btn { padding: 7px 11px; font-size: 12.5px; }
   .stage { min-height: auto; padding-top: 30px; }
   .animal-grid { grid-template-columns: repeat(3, 1fr); }
   .chat { width: min(300px, 66vw); }
@@ -764,6 +795,7 @@ body.dim #scene { filter: brightness(0.5); }
    avatar chip, still hard against the right edge. */
 @media (max-width: 560px) {
   .topbar-right { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
+  .topbar-tools { flex-basis: 100%; justify-content: flex-end; }
   .owner-visits {
     flex-direction: column; align-items: flex-start; gap: 0;
     padding: 4px 8px; border-radius: 14px;

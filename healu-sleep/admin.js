@@ -108,6 +108,7 @@ export const ownerStats = {
    no request leaves the page. Clicking it opens the owner dashboard. */
 
 const BADGE_MS = 45000;
+const VISITS = "healu.visits";   /* last numbers read, so the badge opens with them */
 
 function fmt(n) {
   return typeof n === "number" && isFinite(n)
@@ -115,11 +116,23 @@ function fmt(n) {
     : "—";
 }
 
-function paintBadges(todayN, totalN) {
+function cachedVisits() {
+  try {
+    const o = JSON.parse(localStorage.getItem(VISITS) || "null");
+    return o && typeof o.total === "number" && typeof o.today === "number" ? o : null;
+  } catch (e) { return null; }
+}
+
+function paintBadges(todayN, totalN, at) {
   const tt = fmt(todayN), nt = fmt(totalN);
   const local = typeof todayN !== "number" || typeof totalN !== "number";
+  if (!local && typeof at === "number") {
+    try { localStorage.setItem(VISITS, JSON.stringify({ today: todayN, total: totalN, at })); } catch (e) { /* ignore */ }
+  }
+  const when = typeof at === "number" ? new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
   const label = "Owner visitors — today " + (tt === "—" ? "not loaded" : tt) +
-    ", total " + (nt === "—" ? "not loaded" : nt) + ". Open the owner dashboard.";
+    ", total " + (nt === "—" ? "not loaded" : nt) + (when ? ", read at " + when : "") +
+    ". Open the owner dashboard.";
   document.querySelectorAll(".owner-visits").forEach((el) => {
     const a = el.querySelector('[data-ov="today"]');
     const b = el.querySelector('[data-ov="total"]');
@@ -136,6 +149,8 @@ let badgeTimer = 0;
 
 async function refreshBadge() {
   if (!ownerMode() || badgeBusy) return;
+  /* the dashboard reads the same two keys when it opens: reuse them */
+  if (Date.now() - remote.at < 8000) { paintBadges(remote.today, remote.total, remote.at); return; }
   badgeBusy = true;
   try {
     const t = await read("total");
@@ -143,16 +158,17 @@ async function refreshBadge() {
     const d = await read("day-" + today());
     if (typeof t === "number") remote.total = t;
     if (typeof d === "number") remote.today = d;
-    remote.at = Date.now();
-    paintBadges(remote.today, remote.total);
+    if (typeof t === "number" || typeof d === "number") remote.at = Date.now();
+    paintBadges(remote.today, remote.total, remote.at);
   } finally {
     badgeBusy = false;
   }
 }
 
 function startBadge() {
-  refreshBadge();
   if (!badgeTimer) {
+    /* a moment's grace, so ?admin=zlbu's dashboard reads are not doubled */
+    setTimeout(() => { if (!ownerMode() || document.hidden) return; refreshBadge(); }, 2500);
     badgeTimer = setInterval(() => { if (!document.hidden) refreshBadge(); }, BADGE_MS);
   }
 }
@@ -175,7 +191,12 @@ function applyOwner() {
   const on = ownerMode();
   paintOwnerDot();
   document.querySelectorAll(".owner-visits").forEach((el) => { el.hidden = !on; });
-  if (on) { placeOwnerBadge(); startBadge(); } else { stopBadge(); }
+  if (on) {
+    const c = cachedVisits();
+    if (c) paintBadges(c.today, c.total, c.at);
+    placeOwnerBadge();
+    startBadge();
+  } else { stopBadge(); }
 }
 
 /* ------------------------------------------------------------ dashboard */
@@ -281,9 +302,9 @@ async function fill(withNetwork) {
       total: typeof t === "number" ? t : remote.total,
       today: typeof dd === "number" ? dd : remote.today,
       enters: localEnters(s),
-      at: Date.now()
+      at: (typeof t === "number" || typeof dd === "number") ? Date.now() : remote.at
     };
-    paintBadges(remote.today, remote.total);
+    paintBadges(remote.today, remote.total, remote.at);
   }
   const remoteTotal = remote.total, remoteToday = remote.today, remoteEnters = remote.enters;
 

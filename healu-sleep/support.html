@@ -137,6 +137,7 @@
 
   .alt { margin-top: 20px; padding-top: 18px; border-top: 1px dashed rgba(255,255,255,.16); }
   .alt-title { margin: 0 0 10px; font-size: .92rem; color: rgba(245,238,251,.86); }
+  .alt-won { color: var(--gold); font-variant-numeric: tabular-nums; }
   .alt-btn {
     width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
     appearance: none; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.05);
@@ -258,7 +259,7 @@
       <input id="custom" type="text" inputmode="decimal" autocomplete="off" placeholder="Other amount (1–700)" aria-label="Custom amount in US dollars" />
     </div>
 
-    <p class="convert"><b id="usd-label">$5</b><span class="won" id="krw-label">≈ ₩6,600</span><span>charged in US dollars</span></p>
+    <p class="convert"><b id="usd-label">$5</b><span>charged in US dollars</span></p>
 
     <a class="pay-btn" id="paypal-btn" href="https://paypal.me/zlbu/5USD" target="_blank" rel="noopener">
       Send <span id="paypal-amount">$5</span> with <b>PayPal</b>
@@ -272,7 +273,7 @@
     </p>
 
     <div class="alt">
-      <p class="alt-title">Paying from Korea? Card checkout in won</p>
+      <p class="alt-title">Paying from Korea? Card checkout in won <span class="alt-won" id="krw-label">≈ ₩6,600</span></p>
       <button class="alt-btn" id="pay-btn" type="button">Pay ₩6,600 by card</button>
       <p class="pay-msg" id="pay-msg" role="status" aria-live="polite"></p>
       <p class="fineprint">

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#070610" />
 <meta name="color-scheme" content="dark" />
 <title>Support Healu Sleep — keep the rooms open</title>
-<meta name="description" content="Healu Sleep is free: twenty quiet 3D rooms, sleep frequencies for a restless night, no ads and no sign-up. If it helps you sleep, you can leave a little support." />
+<meta name="description" content="Healu Sleep is free: twenty quiet 3D rooms, sleep frequencies for a restless night, no ads and no sign-up. If it helps you sleep, you can send a little support in dollars through PayPal." />
 <link rel="icon" href="icons/favicon.png" sizes="64x64" />
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
 <link rel="canonical" href="https://zlbu.github.io/healu-sleep/support.html" />
@@ -117,14 +117,16 @@
   .convert .won { color: var(--gold); }
 
   .pay-btn {
-    width: 100%; appearance: none; border: 0; border-radius: 999px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; text-decoration: none; border: 0; border-radius: 999px; cursor: pointer;
     padding: 17px 20px; font: inherit; font-size: 1.04rem; font-weight: 600; color: #241a2c;
     background: var(--grad); box-shadow: 0 16px 36px rgba(247,198,217,.22);
     transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease;
   }
+  .pay-btn b { font-weight: 800; letter-spacing: .01em; }
   .pay-btn:hover { transform: translateY(-1px); }
   .pay-btn:active { transform: translateY(0) scale(.995); }
-  .pay-btn[aria-busy="true"] { opacity: .72; cursor: progress; }
+
   .pay-msg { margin: 12px 0 0; font-size: .86rem; min-height: 1.2em; color: var(--muted); }
   .pay-msg[data-bad="1"] { color: #ffb4b4; }
   .pay-msg[data-good="1"] { color: var(--mint); }
@@ -133,14 +135,21 @@
   .fineprint strong { color: rgba(245,238,251,.78); font-weight: 600; }
   .fineprint a { color: var(--gold); text-decoration: none; border-bottom: 1px solid rgba(240,217,168,.35); }
 
-  .callout { border: 1px dashed rgba(255,255,255,.18); border-radius: var(--r-md); padding: 14px 16px; background: rgba(255,255,255,.022); margin: 0 0 22px; font-size: .86rem; color: var(--muted); }
-  .callout b { color: var(--ink); font-weight: 600; }
+  .alt { margin-top: 20px; padding-top: 18px; border-top: 1px dashed rgba(255,255,255,.16); }
+  .alt-title { margin: 0 0 10px; font-size: .92rem; color: rgba(245,238,251,.86); }
+  .alt-btn {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+    appearance: none; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.05);
+    color: var(--ink); font: inherit; font-size: .95rem; padding: 14px 18px; cursor: pointer;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .alt-btn:hover { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.08); }
+  .alt-btn[aria-busy="true"] { opacity: .66; cursor: progress; }
 
   .thanks { border: 1px solid rgba(185,232,218,.4); border-radius: var(--r-md); background: rgba(185,232,218,.1); padding: 16px 18px; margin: 0 0 22px; font-size: .92rem; color: #e8fbf4; }
   .thanks b { font-family: var(--serif); font-size: 1.05rem; display: block; margin-bottom: 2px; }
 
   .cheer-form { display: grid; gap: 10px; margin-bottom: 18px; }
-  .cheer-form .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
   input[type="text"], textarea {
     width: 100%; border: 1px solid var(--line-soft); border-radius: var(--r-sm);
     background: rgba(255,255,255,.03); color: var(--ink); font: inherit; font-size: .95rem;
@@ -148,7 +157,6 @@
   }
   input[type="text"]:focus, textarea:focus { border-color: rgba(255,211,182,.5); }
   input::placeholder, textarea::placeholder { color: rgba(245,238,251,.3); }
-  .badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(240,217,168,.42); border-radius: 999px; padding: 6px 12px; font-size: .8rem; color: var(--gold); white-space: nowrap; }
   .ghost-btn {
     appearance: none; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.04);
     color: var(--ink); font: inherit; font-size: .92rem; padding: 12px 22px; cursor: pointer;
@@ -230,13 +238,13 @@
 
   <div class="thanks" id="thanks" hidden>
     <b>Thank you — that was kind.</b>
-    Your support came through. If you would like to leave a few words below, they will be waiting for the next
-    person who can't sleep.
+    Your card payment came through. If you would like to leave a few words below, they will be waiting for the
+    next person who can't sleep.
   </div>
 
   <section class="card" id="give" aria-labelledby="give-title">
     <h2 id="give-title">Send a little support</h2>
-    <p class="hint">One-time, however much you like. Nothing repeats.</p>
+    <p class="hint">One-time, however much you like. Nothing repeats, nothing is charged later.</p>
 
     <div class="amounts" id="amounts" role="group" aria-label="Support amount">
       <button class="amount" type="button" data-usd="3" aria-pressed="false">$3<small>a coffee</small></button>
@@ -250,20 +258,31 @@
       <input id="custom" type="text" inputmode="decimal" autocomplete="off" placeholder="Other amount (1–700)" aria-label="Custom amount in US dollars" />
     </div>
 
-    <p class="convert"><b id="usd-label">$5</b><span class="won" id="krw-label">≈ ₩6,600</span><span>charged in Korean won (₩)</span></p>
+    <p class="convert"><b id="usd-label">$5</b><span class="won" id="krw-label">≈ ₩6,600</span><span>charged in US dollars</span></p>
 
-    <button class="pay-btn" id="pay-btn" type="button">Support $5 by card</button>
-    <p class="pay-msg" id="pay-msg" role="status" aria-live="polite"></p>
+    <a class="pay-btn" id="paypal-btn" href="https://paypal.me/zlbu/5USD" target="_blank" rel="noopener">
+      Send <span id="paypal-amount">$5</span> with <b>PayPal</b>
+    </a>
+    <p class="pay-msg" id="paypal-msg" role="status" aria-live="polite"></p>
 
-    <p class="fineprint" id="fineprint">
-      <strong>How the card charge works.</strong> Payments are handled by PayApp, our Korean payment processor,
-      so your card is charged in Korean won (₩) — the dollar figure above is a guide at today's rate
-      ($1 = ₩1,318.90, 9 December 2026), and your bank may add its own conversion fee.
-      Cards issued in Korea work today; some cards issued outside Korea are still refused by the processor.
-      If your card is refused, or you would rather pay in dollars through PayPal, write to
-      <a id="mail-link" href="mailto:ilgoom0228@gmail.com?subject=Supporting%20Healu%20Sleep">ilgoom0228@gmail.com</a>
-      and we will find a way that works from where you are.
+    <p class="fineprint">
+      <strong>PayPal, in dollars.</strong> The button opens PayPal's own page with the amount already filled in.
+      You can pay with a card or a PayPal balance — a PayPal account is not required. Nothing is charged until you
+      confirm there.
     </p>
+
+    <div class="alt">
+      <p class="alt-title">Paying from Korea? Card checkout in won</p>
+      <button class="alt-btn" id="pay-btn" type="button">Pay ₩6,600 by card</button>
+      <p class="pay-msg" id="pay-msg" role="status" aria-live="polite"></p>
+      <p class="fineprint">
+        Card payments are handled by PayApp, our Korean processor, so this one is charged in Korean won (₩) at
+        today's rate ($1 = ₩1,318.90). Cards issued in Korea are the ones that go through reliably there.
+        Anything else: write to
+        <a href="mailto:ilgoom0228@gmail.com?subject=Supporting%20Healu%20Sleep">ilgoom0228@gmail.com</a>
+        and we will find a way that works from where you are.
+      </p>
+    </div>
 
     <p class="fineprint">
       Where the money goes: the rooms, the audio, and the small server that lets people walk into them.
@@ -276,10 +295,7 @@
     <p class="hint">Leave a line if you like. No account needed — it appears right away.</p>
 
     <form class="cheer-form" id="cheer-form" novalidate>
-      <div class="row">
-        <input id="cheer-name" type="text" maxlength="20" autocomplete="nickname" placeholder="Your name (optional)" aria-label="Your name" />
-        <span class="badge" id="cheer-badge" hidden>Supported <b id="cheer-badge-amount"></b></span>
-      </div>
+      <input id="cheer-name" type="text" maxlength="20" autocomplete="nickname" placeholder="Your name (optional)" aria-label="Your name" />
       <textarea id="cheer-message" rows="3" maxlength="300" placeholder="A line for the next restless night…" aria-label="Your message" required></textarea>
       <input class="hp-field" id="cheer-hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
       <p class="cheer-status" id="cheer-status" role="status" aria-live="polite"></p>
@@ -307,12 +323,12 @@
       <p>No. It is a one-time gift, and nothing is charged again later. There is no account to cancel.</p>
     </details>
     <details>
-      <summary>Why is the charge in Korean won?</summary>
-      <p>Healu Sleep is made in Korea and the card processor is a Korean one, so it bills in won. The dollar amounts are shown for guidance at today's exchange rate; the exact won figure is what you see just before you pay.</p>
+      <summary>How do I pay, and in what currency?</summary>
+      <p>Through PayPal, in US dollars — by card or from a PayPal balance, with or without a PayPal account. PayPal fills in the amount you picked here. If you are in Korea you can also pay by card in won on the same page; that one runs on our Korean processor.</p>
     </details>
     <details>
       <summary>My card was refused. What now?</summary>
-      <p>Some cards issued outside Korea are still refused by the processor. Write to <a href="mailto:ilgoom0228@gmail.com?subject=Supporting%20Healu%20Sleep">ilgoom0228@gmail.com</a> with the country your card was issued in and we will arrange a way to send dollars instead.</p>
+      <p>Try the PayPal button first — it takes cards from anywhere and does not need an account. If that still fails, write to <a href="mailto:ilgoom0228@gmail.com?subject=Supporting%20Healu%20Sleep">ilgoom0228@gmail.com</a> with the country your card was issued in and we will sort it out.</p>
     </details>
     <details>
       <summary>Can I get a refund?</summary>
@@ -336,15 +352,17 @@
 
   var API_BASE = "https://zlbu-auction-api.vercel.app";
   var RATE = 1318.9;                 // USD → KRW, 2026-12-09 (open.er-api.com)
-  var PRESETS = [3, 5, 10, 20];
+  var PAYPAL = "https://paypal.me/zlbu";
   var MAX_USD = 700;
-  var pendingKey = "healu_support_pending";
   var nameKey = "healu_support_name";
 
   var amountsBox = document.getElementById("amounts");
   var customInput = document.getElementById("custom");
   var usdLabel = document.getElementById("usd-label");
   var krwLabel = document.getElementById("krw-label");
+  var paypalBtn = document.getElementById("paypal-btn");
+  var paypalAmount = document.getElementById("paypal-amount");
+  var paypalMsg = document.getElementById("paypal-msg");
   var payBtn = document.getElementById("pay-btn");
   var payMsg = document.getElementById("pay-msg");
   var thanks = document.getElementById("thanks");
@@ -371,11 +389,19 @@
     return "$" + (Number.isInteger(v) ? String(v) : v.toFixed(2));
   }
 
+  /* paypal.me/zlbu/5USD — 정수는 그대로, 소수는 두 자리로 */
+  function paypalUrl(usd) {
+    var amt = Number.isInteger(usd) ? String(usd) : usd.toFixed(2);
+    return PAYPAL + "/" + amt + "USD";
+  }
+
   function paint() {
     var usd = currentUsd();
     usdLabel.textContent = usdText(usd);
     krwLabel.textContent = "≈ " + won(krwFor(usd));
-    payBtn.textContent = "Support " + usdText(usd) + " by card";
+    paypalAmount.textContent = usdText(usd);
+    paypalBtn.setAttribute("href", paypalUrl(usd));
+    payBtn.textContent = "Pay " + won(krwFor(usd)) + " by card";
     Array.prototype.forEach.call(amountsBox.querySelectorAll(".amount"), function (b) {
       var v = Number(b.getAttribute("data-usd"));
       b.setAttribute("aria-pressed", String(!customUsd() && v === selected));
@@ -399,7 +425,6 @@
 
   customInput.addEventListener("input", function () {
     var d = String(customInput.value).replace(/[^0-9.]/g, "");
-    /* 소수점 하나만 남기고, 두 자리까지 */
     var parts = d.split(".");
     d = parts.shift() + (parts.length ? "." + parts.join("").slice(0, 2) : "");
     customInput.value = d;
@@ -409,13 +434,30 @@
 
   paint();
 
-  /* ---------- card checkout (PayApp, billed in won) ---------- */
+  /* PayPal 로 가기 전에 이름을 기억해 둔다 — 돌아왔을 때 다시 적지 않게. */
+  paypalBtn.addEventListener("click", function (ev) {
+    var usd = currentUsd();
+    if (!usd || usd < 1 || usd > MAX_USD) {
+      ev.preventDefault();
+      paypalMsg.textContent = "Choose an amount between $1 and $" + MAX_USD + ".";
+      paypalMsg.setAttribute("data-bad", "1");
+      return;
+    }
+    paypalMsg.textContent = "Opening PayPal…";
+    paypalMsg.removeAttribute("data-bad");
+    try {
+      var nm = document.getElementById("cheer-name");
+      if (nm && nm.value.trim()) localStorage.setItem(nameKey, nm.value.trim().slice(0, 20));
+    } catch (e) {}
+  });
+
+  /* ---------- 카드 결제 (PayApp · 원화) ---------- */
   function payError(out) {
     var code = (out && out.code) || "";
     if (code === "PAYAPP_UNREACHABLE") return "The payment server could not be reached. Please try once more in a moment.";
     if (code === "PRICE_INVALID") return "That amount is outside what the payment page can take.";
     if (code === "NETWORK") return "No connection to the payment server. Check your network and try again.";
-    return "The card window did not open. Please try again in a moment — or write to ilgoom0228@gmail.com.";
+    return "The card window did not open. Please try again in a moment.";
   }
 
   payBtn.addEventListener("click", function () {
@@ -428,7 +470,6 @@
     say("Opening the card window…");
 
     try {
-      sessionStorage.setItem(pendingKey, JSON.stringify({ usd: usd, krw: krw, at: Date.now() }));
       var nm = document.getElementById("cheer-name");
       if (nm && nm.value.trim()) localStorage.setItem(nameKey, nm.value.trim().slice(0, 20));
     } catch (e) {}
@@ -453,7 +494,7 @@
         window.location.href = out.data.payurl;
         return;
       }
-      throw { code: (out.data && out.data.code) || ("HTTP_" + out.status), data: out.data };
+      throw { code: (out.data && out.data.code) || ("HTTP_" + out.status) };
     }).catch(function (err) {
       payBtn.removeAttribute("aria-busy");
       paint();
@@ -461,19 +502,40 @@
     });
   });
 
-  /* ---------- coming back from the payment page ---------- */
+  /* ---------- 카드 결제에서 돌아온 경우 ----------
+     /api/payapp 이 돌아올 주소에 서명해 붙인 ?paid=1&o=<주문번호>&amount=<원화금액>&sig=<서명> 를
+     그대로 댓글 등록에 넘긴다(claim). 서명이 맞거나 페이앱 주문기록이 결제완료여야만 서버가
+     금액 배지를 붙인다 — 주소로는 아무도 금액을 위조할 수 없다. */
   var paid = /[?&]paid=1(?:&|$)/.test(location.search);
-  var pending = null;
-  try { pending = JSON.parse(sessionStorage.getItem(pendingKey) || "null"); } catch (e) {}
-  var badgeBox = document.getElementById("cheer-badge");
-  var badgeAmount = document.getElementById("cheer-badge-amount");
 
-  if (paid && pending && pending.usd) {
+  function queryParam(name) {
+    try { return String(new URLSearchParams(location.search).get(name) || "").trim(); } catch (e) { return ""; }
+  }
+
+  var orderId = queryParam("o");
+  var claim = "";
+  if (orderId && queryParam("sig") && queryParam("amount")) {
+    claim = orderId + "." + queryParam("amount").replace(/[^0-9]/g, "") + "." + queryParam("sig");
+  }
+
+  /* 주소가 잘려 서명이 없어도, 주문기록이 결제완료면 서버가 금액을 확인해 준다. */
+  function checkClaim() {
+    if (claim || !orderId) return Promise.resolve(claim);
+    return fetch(API_BASE + "/api/payapp?check=" + encodeURIComponent(orderId))
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (out) {
+        if (out && out.ok && out.paid && out.claim) claim = String(out.claim);
+        return claim;
+      })
+      .catch(function () { return claim; });
+  }
+
+  if (paid) {
     thanks.hidden = false;
-    badgeBox.hidden = false;
-    badgeAmount.textContent = usdText(pending.usd);
-    var chMsg = document.getElementById("cheer-message");
-    if (chMsg) chMsg.focus({ preventScroll: true });
+    checkClaim().then(function () {
+      var chMsg = document.getElementById("cheer-message");
+      if (chMsg) chMsg.focus({ preventScroll: true });
+    });
   }
 
   try {
@@ -481,7 +543,7 @@
     if (savedName) document.getElementById("cheer-name").value = savedName;
   } catch (e) {}
 
-  /* ---------- words of support (Healu Sleep namespace on the shared comment API) ---------- */
+  /* ---------- 응원 댓글 (Healu Sleep 전용 저장소: site=healu) ---------- */
   var SITE = "healu";
   var PAGE_LIMIT = 30;
   var form = document.getElementById("cheer-form");
@@ -512,7 +574,6 @@
   function commentAmount(amount) {
     var n = Number(amount) || 0;
     if (n <= 0) return "";
-    /* 저장은 원화 기준 — 이 페이지에서는 달러로 보여 준다. */
     var usd = n / RATE;
     return "$" + (usd >= 10 ? Math.round(usd) : Math.round(usd * 10) / 10);
   }
@@ -595,7 +656,7 @@
     STORE_UNAVAILABLE: "The words could not be saved just now. Try again in a moment.",
     SAVE_FAILED: "The words could not be saved just now. Try again in a moment.",
     ORIGIN_NOT_ALLOWED: "This page is not allowed to post from here.",
-    SITE_INVALID: "Something went wrong on our side (site). Try again in a moment."
+    SITE_INVALID: "Something went wrong on our side. Try again in a moment."
   };
 
   form.addEventListener("submit", function (ev) {
@@ -613,7 +674,7 @@
       site: SITE,
       name: nameEl.value.trim().slice(0, 20),
       message: message.slice(0, 300),
-      amount: paid && pending && pending.krw ? pending.krw : 0,
+      claim: claim || "",
       hp: ""
     };
 
@@ -629,22 +690,22 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, data: j || {} }; });
     }).then(function (out) {
-      if (!out.data || !out.data.ok) {
-        var code = (out.data && out.data.code) || "";
-        throw { code: code };
-      }
+      if (!out.data || !out.data.ok) throw { code: (out.data && out.data.code) || "" };
       items = [out.data.comment].concat(items);
       total = out.data.count || items.length;
       shown = Math.max(shown, PAGE_LIMIT);
       render();
+      var keep = nameEl.value.trim().slice(0, 20);
       form.reset();
-      if (nameEl.value) localStorage.setItem(nameKey, nameEl.value.trim().slice(0, 20));
+      if (keep) {
+        try { localStorage.setItem(nameKey, keep); } catch (e) {}
+        nameEl.value = keep;
+      }
       setStatus("Left for the next restless night. Thank you.");
-      /* 결제 뒤 붙인 금액 배지는 한 번만 — 남기고 나면 같은 금액이 두 번 붙지 않게 지운다. */
-      if (paid && pending) {
-        try { sessionStorage.removeItem(pendingKey); } catch (e) {}
-        pending = null;
-        badgeBox.hidden = true;
+      /* 결제 표식은 한 번만 쓴다 — 같은 금액 배지가 두 번 붙지 않게 주소에서 지운다. */
+      if (claim) {
+        claim = "";
+        try { if (window.history && window.history.replaceState) window.history.replaceState(null, "", location.pathname + "#give"); } catch (e) {}
       }
     }).catch(function (err) {
       setStatus(MESSAGES[(err && err.code) || ""] || "The words could not be saved just now. Try again in a moment.", true);
@@ -654,15 +715,6 @@
       submitBtn.textContent = "Leave a word";
     });
   });
-
-  if (paid) {
-    try {
-      if (window.history && window.history.replaceState) {
-        var clean = location.pathname + (pending ? "?paid=1" : "");
-        window.history.replaceState(null, "", clean);
-      }
-    } catch (e) {}
-  }
 })();
 </script>
 </body>

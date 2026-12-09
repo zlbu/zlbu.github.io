@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>390 test</title>
+<style>
+  html, body { margin: 0; background: #222; font: 12px system-ui; color: #eee; }
+  .row { display: flex; gap: 12px; align-items: flex-start; padding: 8px; }
+  iframe { width: 390px; height: 844px; border: 0; display: block; background: #000; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="row">
+  <iframe id="f" src="./support.html?w=390"></iframe>
+  <pre id="out">measuring…</pre>
+</div>
+<script>
+  function measure() {
+    var fr = document.getElementById("f");
+    try {
+      var d = fr.contentDocument.documentElement;
+      var wide = [];
+      fr.contentDocument.querySelectorAll("body *").forEach(function (el) {
+        var r = el.getBoundingClientRect();
+        if (r.right > 391.5 || r.left < -0.5) {
+          if (r.width > 0 && r.height > 0) {
+            wide.push((el.tagName + "." + (el.className || "")).slice(0, 48) + " " + Math.round(r.left) + "-" + Math.round(r.right));
+          }
+        }
+      });
+      document.getElementById("out").textContent = JSON.stringify({
+        innerWidth: fr.contentWindow.innerWidth,
+        scrollWidth: d.scrollWidth,
+        clientWidth: d.clientWidth,
+        overflowing: wide.slice(0, 12)
+      }, null, 2);
+    } catch (e) {
+      document.getElementById("out").textContent = "err " + e.message;
+    }
+  }
+  document.getElementById("f").addEventListener("load", function () { setTimeout(measure, 1200); });
+</script>
+</body>
+</html>

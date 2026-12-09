@@ -812,10 +812,11 @@ function openPlayInfo(item) {
 
 /* ------------------------------------------------------------ support
    One Support button, two shops behind it. In a browser (and a home-screen
-   PWA) it is a plain link to the 즐부 support page. Inside the Play app it must
-   stay inside Google Play billing, so the tap opens this sheet instead and the
-   amount buttons go through HealuBilling — no outside payment page is loaded
-   in the app. The support products are one-time items in Play Console. */
+   PWA) it is a plain link to Healu Sleep's own support page (./support.html —
+   English, dollar amounts). Inside the Play app it must stay inside Google Play
+   billing, so the tap opens this sheet instead and the amount buttons go through
+   HealuBilling — no outside payment page is loaded in the app. The support
+   products are one-time items in Play Console. */
 const SUPPORT_SKUS = ["healu_support_1000", "healu_support_5000", "healu_support_10000"];
 
 function inPlayApp() {
@@ -1567,7 +1568,7 @@ function bindUI() {
   $("#about-close").addEventListener("click", () => $("#about-dialog").close());
 
   /* Support: the Play app stays inside Google Play billing (see openSupportDialog);
-     every other surface follows the link to the 즐부 support page. */
+     every other surface follows the link to Healu Sleep's own support page. */
   const supportBtn = $("#top-support");
   if (supportBtn) {
     supportBtn.addEventListener("click", (e) => {

@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#070610" />
+<meta name="color-scheme" content="dark" />
+<title>Support Healu Sleep — keep the rooms open</title>
+<meta name="description" content="Healu Sleep is free: twenty quiet 3D rooms, sleep frequencies for a restless night, no ads and no sign-up. If it helps you sleep, you can leave a little support." />
+<link rel="icon" href="icons/favicon.png" sizes="64x64" />
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+<link rel="canonical" href="https://zlbu.github.io/healu-sleep/support.html" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Support Healu Sleep" />
+<meta property="og:description" content="Twenty quiet rooms, sleep frequencies, no ads, no sign-up. Send a little support and keep it that way." />
+<meta property="og:image" content="https://zlbu.github.io/healu-sleep/icons/icon-512.png" />
+<meta property="og:url" content="https://zlbu.github.io/healu-sleep/support.html" />
+<meta name="twitter:card" content="summary_large_image" />
+<style>
+  :root {
+    --bg: #070610;
+    --ink: #f5eefb;
+    --muted: rgba(245, 238, 251, 0.64);
+    --faint: rgba(245, 238, 251, 0.4);
+    --glass: linear-gradient(158deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.022));
+    --line: rgba(255, 255, 255, 0.13);
+    --line-soft: rgba(255, 255, 255, 0.07);
+    --peach: #ffd3b6;
+    --blush: #f7c6d9;
+    --lilac: #c9b8f0;
+    --mint: #b9e8da;
+    --gold: #f0d9a8;
+    --grad: linear-gradient(115deg, #ffd3b6 0%, #f7c6d9 48%, #c9b8f0 100%);
+    --r-lg: 26px;
+    --r-md: 18px;
+    --r-sm: 12px;
+    --font: ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+    --serif: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body {
+    margin: 0; min-height: 100%;
+    background:
+      radial-gradient(120% 70% at 50% -12%, rgba(255, 211, 182, 0.16), transparent 58%),
+      radial-gradient(90% 55% at 105% 8%, rgba(201, 184, 240, 0.16), transparent 62%),
+      radial-gradient(80% 60% at -10% 82%, rgba(185, 232, 218, 0.10), transparent 62%),
+      var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    line-height: 1.62;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.55;
+    background-image:
+      radial-gradient(1.4px 1.4px at 12% 14%, rgba(255,255,255,.75), transparent 60%),
+      radial-gradient(1.2px 1.2px at 78% 8%, rgba(255,255,255,.6), transparent 60%),
+      radial-gradient(1px 1px at 42% 26%, rgba(255,255,255,.5), transparent 60%),
+      radial-gradient(1.6px 1.6px at 88% 34%, rgba(255,255,255,.55), transparent 60%),
+      radial-gradient(1px 1px at 24% 62%, rgba(255,255,255,.45), transparent 60%),
+      radial-gradient(1.3px 1.3px at 64% 74%, rgba(255,255,255,.5), transparent 60%),
+      radial-gradient(1px 1px at 8% 88%, rgba(255,255,255,.4), transparent 60%),
+      radial-gradient(1.2px 1.2px at 92% 86%, rgba(255,255,255,.45), transparent 60%);
+  }
+  .wrap { position: relative; z-index: 1; width: 100%; max-width: 680px; margin: 0 auto; padding: 22px 20px 72px; }
+  a { color: inherit; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 30px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--serif); letter-spacing: .06em; color: #f7e7d3; font-size: 1rem; }
+  .brand svg { width: 26px; height: 26px; flex: none; }
+  .top-link { font-size: .85rem; color: var(--muted); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; white-space: nowrap; }
+  .top-link:hover { color: var(--ink); border-color: rgba(255,255,255,.28); }
+
+  .eyebrow { margin: 0 0 10px; font-size: .74rem; letter-spacing: .22em; text-transform: uppercase; color: var(--faint); }
+  h1 { margin: 0 0 14px; font-family: var(--serif); font-weight: 400; font-size: clamp(2rem, 8vw, 2.75rem); line-height: 1.12; letter-spacing: -0.01em; }
+  h1 em { font-style: normal; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { margin: 0 0 20px; color: var(--muted); font-size: 1.02rem; max-width: 34em; }
+
+  .promises { list-style: none; margin: 0 0 30px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .promises li { border: 1px solid var(--line-soft); border-radius: var(--r-md); background: var(--glass); padding: 13px 14px; font-size: .88rem; color: rgba(245,238,251,.82); }
+  .promises b { display: block; font-family: var(--serif); font-size: 1.02rem; color: var(--ink); margin-bottom: 2px; font-weight: 400; }
+
+  .card {
+    border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--glass);
+    box-shadow: 0 24px 60px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.12);
+    padding: 22px 20px; margin: 0 0 22px;
+  }
+  .card h2 { margin: 0 0 4px; font-family: var(--serif); font-weight: 400; font-size: 1.3rem; }
+  .card .hint { margin: 0 0 16px; color: var(--faint); font-size: .84rem; }
+
+  .amounts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .amount {
+    appearance: none; border: 1px solid var(--line); border-radius: var(--r-md);
+    background: rgba(255,255,255,.035); color: var(--ink); font: inherit; font-size: 1.06rem;
+    padding: 14px 4px; cursor: pointer; transition: transform .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .amount small { display: block; font-size: .66rem; color: var(--faint); letter-spacing: .04em; margin-top: 2px; }
+  .amount[aria-pressed="true"] {
+    border-color: rgba(255, 211, 182, .72);
+    background: linear-gradient(160deg, rgba(255,211,182,.20), rgba(201,184,240,.16));
+    box-shadow: 0 0 0 1px rgba(255,211,182,.25), 0 10px 26px rgba(255,211,182,.12);
+  }
+  .amount:active { transform: scale(.985); }
+
+  .custom-row { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line-soft); border-radius: var(--r-md); padding: 4px 14px; background: rgba(255,255,255,.028); margin-bottom: 16px; }
+  .custom-row span { color: var(--faint); font-size: 1rem; }
+  .custom-row input {
+    flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--ink);
+    font: inherit; font-size: 1.06rem; padding: 12px 0; outline: none;
+  }
+  .custom-row input::placeholder { color: rgba(245,238,251,.32); }
+
+  .convert { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0 0 16px; font-size: .9rem; color: var(--muted); }
+  .convert b { font-family: var(--serif); font-size: 1.5rem; color: var(--ink); font-weight: 400; }
+  .convert .won { color: var(--gold); }
+
+  .pay-btn {
+    width: 100%; appearance: none; border: 0; border-radius: 999px; cursor: pointer;
+    padding: 17px 20px; font: inherit; font-size: 1.04rem; font-weight: 600; color: #241a2c;
+    background: var(--grad); box-shadow: 0 16px 36px rgba(247,198,217,.22);
+    transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease;
+  }
+  .pay-btn:hover { transform: translateY(-1px); }
+  .pay-btn:active { transform: translateY(0) scale(.995); }
+  .pay-btn[aria-busy="true"] { opacity: .72; cursor: progress; }
+  .pay-msg { margin: 12px 0 0; font-size: .86rem; min-height: 1.2em; color: var(--muted); }
+  .pay-msg[data-bad="1"] { color: #ffb4b4; }
+  .pay-msg[data-good="1"] { color: var(--mint); }
+
+  .fineprint { margin: 14px 0 0; font-size: .78rem; line-height: 1.6; color: var(--faint); }
+  .fineprint strong { color: rgba(245,238,251,.78); font-weight: 600; }
+  .fineprint a { color: var(--gold); text-decoration: none; border-bottom: 1px solid rgba(240,217,168,.35); }
+
+  .callout { border: 1px dashed rgba(255,255,255,.18); border-radius: var(--r-md); padding: 14px 16px; background: rgba(255,255,255,.022); margin: 0 0 22px; font-size: .86rem; color: var(--muted); }
+  .callout b { color: var(--ink); font-weight: 600; }
+
+  .thanks { border: 1px solid rgba(185,232,218,.4); border-radius: var(--r-md); background: rgba(185,232,218,.1); padding: 16px 18px; margin: 0 0 22px; font-size: .92rem; color: #e8fbf4; }
+  .thanks b { font-family: var(--serif); font-size: 1.05rem; display: block; margin-bottom: 2px; }
+
+  .cheer-form { display: grid; gap: 10px; margin-bottom: 18px; }
+  .cheer-form .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+  input[type="text"], textarea {
+    width: 100%; border: 1px solid var(--line-soft); border-radius: var(--r-sm);
+    background: rgba(255,255,255,.03); color: var(--ink); font: inherit; font-size: .95rem;
+    padding: 12px 14px; outline: none; resize: vertical;
+  }
+  input[type="text"]:focus, textarea:focus { border-color: rgba(255,211,182,.5); }
+  input::placeholder, textarea::placeholder { color: rgba(245,238,251,.3); }
+  .badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(240,217,168,.42); border-radius: 999px; padding: 6px 12px; font-size: .8rem; color: var(--gold); white-space: nowrap; }
+  .ghost-btn {
+    appearance: none; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.04);
+    color: var(--ink); font: inherit; font-size: .92rem; padding: 12px 22px; cursor: pointer;
+  }
+  .ghost-btn[aria-busy="true"] { opacity: .6; cursor: progress; }
+  .hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+  .cheer-status { margin: 0; font-size: .84rem; min-height: 1.2em; color: var(--muted); }
+  .cheer-status[data-bad="1"] { color: #ffb4b4; }
+
+  .cheer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .cheer {
+    border: 1px solid var(--line-soft); border-radius: var(--r-md); background: rgba(255,255,255,.025);
+    padding: 13px 15px; overflow-wrap: anywhere;
+  }
+  .cheer-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+  .cheer-name { font-family: var(--serif); font-size: .98rem; color: #fdf3e6; }
+  .cheer-amt { font-size: .76rem; color: var(--gold); border: 1px solid rgba(240,217,168,.36); border-radius: 999px; padding: 1px 8px; }
+  .cheer-at { font-size: .74rem; color: var(--faint); margin-left: auto; }
+  .cheer-msg { margin: 0; font-size: .92rem; color: rgba(245,238,251,.84); }
+  .cheer-empty { margin: 0; font-size: .88rem; color: var(--faint); }
+  .more-row { display: flex; justify-content: center; margin-top: 14px; }
+
+  .why { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .why li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; font-size: .9rem; color: var(--muted); }
+  .why span.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--grad); margin-top: 9px; }
+  .why b { color: var(--ink); font-weight: 600; }
+
+  details { border-top: 1px solid var(--line-soft); padding: 12px 0; }
+  details:first-of-type { border-top: 0; }
+  summary { cursor: pointer; font-size: .94rem; color: var(--ink); list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--faint); }
+  details[open] summary::after { content: "–"; }
+  details p { margin: 8px 0 0; font-size: .88rem; color: var(--muted); }
+
+  footer { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--line-soft); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; font-size: .8rem; color: var(--faint); }
+  footer a { color: var(--faint); text-decoration: none; border-bottom: 1px solid rgba(255,255,255,.14); }
+  footer a:hover { color: var(--ink); }
+
+  @media (max-width: 380px) {
+    .amounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .promises { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="brand" href="./">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#FBE3C4"/><stop offset="1" stop-color="#C9A6E0"/>
+        </linearGradient></defs>
+        <path d="M22.6 21.9A11 11 0 0 1 12.9 5.2a11.3 11.3 0 1 0 12.6 14.9 11 11 0 0 1-2.9 1.8z" fill="url(#bm)"/>
+        <circle cx="24.6" cy="8.4" r="1.15" fill="#FBE3C4" opacity=".9"/>
+      </svg>
+      Healu Sleep
+    </a>
+    <a class="top-link" href="./">Open the app</a>
+  </div>
+
+  <p class="eyebrow">Support</p>
+  <h1>Keep the <em>rooms</em> open.</h1>
+  <p class="lead">
+    Healu Sleep is free to use: twenty quiet 3D rooms, sleep frequencies for a restless night,
+    and sound that keeps playing with the screen off. No ads, no sign-up, nothing locked behind a paywall.
+    If it helps you sleep, you can leave a little support — it goes straight back into the rooms and the sound.
+  </p>
+
+  <ul class="promises">
+    <li><b>20 rooms</b>Night-sky places to walk until the night gets tired.</li>
+    <li><b>Sleep frequencies</b>432 Hz, 528 Hz, delta and theta layers you can mix.</li>
+    <li><b>No ads</b>Nothing interrupts the dark and the quiet.</li>
+    <li><b>No account</b>Open it and sleep. Nothing to sign up for.</li>
+  </ul>
+
+  <div class="thanks" id="thanks" hidden>
+    <b>Thank you — that was kind.</b>
+    Your support came through. If you would like to leave a few words below, they will be waiting for the next
+    person who can't sleep.
+  </div>
+
+  <section class="card" id="give" aria-labelledby="give-title">
+    <h2 id="give-title">Send a little support</h2>
+    <p class="hint">One-time, however much you like. Nothing repeats.</p>
+
+    <div class="amounts" id="amounts" role="group" aria-label="Support amount">
+      <button class="amount" type="button" data-usd="3" aria-pressed="false">$3<small>a coffee</small></button>
+      <button class="amount" type="button" data-usd="5" aria-pressed="true">$5<small>a night's worth</small></button>
+      <button class="amount" type="button" data-usd="10" aria-pressed="false">$10<small>a room</small></button>
+      <button class="amount" type="button" data-usd="20" aria-pressed="false">$20<small>a whole world</small></button>
+    </div>
+
+    <div class="custom-row">
+      <span aria-hidden="true">$</span>
+      <input id="custom" type="text" inputmode="decimal" autocomplete="off" placeholder="Other amount (1–700)" aria-label="Custom amount in US dollars" />
+    </div>
+
+    <p class="convert"><b id="usd-label">$5</b><span class="won" id="krw-label">≈ ₩6,600</span><span>charged in Korean won (₩)</span></p>
+
+    <button class="pay-btn" id="pay-btn" type="button">Support $5 by card</button>
+    <p class="pay-msg" id="pay-msg" role="status" aria-live="polite"></p>
+
+    <p class="fineprint" id="fineprint">
+      <strong>How the card charge works.</strong> Payments are handled by PayApp, our Korean payment processor,
+      so your card is charged in Korean won (₩) — the dollar figure above is a guide at today's rate
+      ($1 = ₩1,318.90, 9 December 2026), and your bank may add its own conversion fee.
+      Cards issued in Korea work today; some cards issued outside Korea are still refused by the processor.
+      If your card is refused, or you would rather pay in dollars through PayPal, write to
+      <a id="mail-link" href="mailto:ilgoom0228@gmail.com?subject=Supporting%20Healu%20Sleep">ilgoom0228@gmail.com</a>
+      and we will find a way that works from where you are.
+    </p>
+
+    <p class="fineprint">
+      Where the money goes: the rooms, the audio, and the small server that lets people walk into them.
+      Healu Sleep is made by one person, and there is no company behind it asking for more.
+    </p>
+  </section>
+
+  <section class="card" aria-labelledby="words-title">
+    <h2 id="words-title">Words from people who slept</h2>
+    <p class="hint">Leave a line if you like. No account needed — it appears right away.</p>
+
+    <form class="cheer-form" id="cheer-form" novalidate>
+      <div class="row">
+        <input id="cheer-name" type="text" maxlength="20" autocomplete="nickname" placeholder="Your name (optional)" aria-label="Your name" />
+        <span class="badge" id="cheer-badge" hidden>Supported <b id="cheer-badge-amount"></b></span>
+      </div>
+      <textarea id="cheer-message" rows="3" maxlength="300" placeholder="A line for the next restless night…" aria-label="Your message" required></textarea>
+      <input class="hp-field" id="cheer-hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
+      <p class="cheer-status" id="cheer-status" role="status" aria-live="polite"></p>
+      <div><button class="ghost-btn" id="cheer-submit" type="submit">Leave a word</button></div>
+    </form>
+
+    <p class="cheer-empty" id="cheer-empty" hidden>No words yet. Yours can be the first.</p>
+    <ul class="cheer-list" id="cheer-list"></ul>
+    <div class="more-row"><button class="ghost-btn" id="cheer-more" type="button" hidden>Show more</button></div>
+  </section>
+
+  <section class="card" aria-labelledby="why-title">
+    <h2 id="why-title">What support keeps alive</h2>
+    <ul class="why">
+      <li><span class="dot" aria-hidden="true"></span><span><b>The rooms.</b> Twenty places, each with its own light, its own sound and its own weather. Building one takes weeks; keeping twenty open takes a little every month.</span></li>
+      <li><span class="dot" aria-hidden="true"></span><span><b>The sound.</b> Frequencies, layers and long loops written so that the night does not fall silent when your screen goes dark.</span></li>
+      <li><span class="dot" aria-hidden="true"></span><span><b>No ads, ever.</b> Support is what lets the app stay quiet instead of asking you to watch something first.</span></li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="faq-title">
+    <h2 id="faq-title">Questions</h2>
+    <details>
+      <summary>Is this a subscription?</summary>
+      <p>No. It is a one-time gift, and nothing is charged again later. There is no account to cancel.</p>
+    </details>
+    <details>
+      <summary>Why is the charge in Korean won?</summary>
+      <p>Healu Sleep is made in Korea and the card processor is a Korean one, so it bills in won. The dollar amounts are shown for guidance at today's exchange rate; the exact won figure is what you see just before you pay.</p>
+    </details>
+    <details>
+      <summary>My card was refused. What now?</summary>
+      <p>Some cards issued outside Korea are still refused by the processor. Write to <a href="mailto:ilgoom0228@gmail.com?subject=Supporting%20Healu%20Sleep">ilgoom0228@gmail.com</a> with the country your card was issued in and we will arrange a way to send dollars instead.</p>
+    </details>
+    <details>
+      <summary>Can I get a refund?</summary>
+      <p>Support is a gift, so it is not refundable as a purchase would be. If something went wrong with the payment — a double charge, a wrong amount — write to us and it will be put right.</p>
+    </details>
+    <details>
+      <summary>Does the app have its own purchases?</summary>
+      <p>Inside the Android app, support is bought through Google Play, so the price is shown in your own currency. This page is for everyone using Healu Sleep in a browser or from the home screen.</p>
+    </details>
+  </section>
+
+  <footer>
+    <span>Healu Sleep · a quiet place to fall asleep</span>
+    <span><a href="./privacy.html">Privacy</a> · <a href="./">Open the app</a></span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var API_BASE = "https://zlbu-auction-api.vercel.app";
+  var RATE = 1318.9;                 // USD → KRW, 2026-12-09 (open.er-api.com)
+  var PRESETS = [3, 5, 10, 20];
+  var MAX_USD = 700;
+  var pendingKey = "healu_support_pending";
+  var nameKey = "healu_support_name";
+
+  var amountsBox = document.getElementById("amounts");
+  var customInput = document.getElementById("custom");
+  var usdLabel = document.getElementById("usd-label");
+  var krwLabel = document.getElementById("krw-label");
+  var payBtn = document.getElementById("pay-btn");
+  var payMsg = document.getElementById("pay-msg");
+  var thanks = document.getElementById("thanks");
+
+  var selected = 5;
+
+  function won(n) { return "₩" + Math.round(n).toLocaleString("en-US"); }
+
+  /* 달러 → 원화. 100원 단위로 반올림해 결제창 금액과 화면 금액을 맞춘다. */
+  function krwFor(usd) { return Math.max(1000, Math.round((usd * RATE) / 100) * 100); }
+
+  function customUsd() {
+    var raw = String(customInput.value || "").replace(/[^0-9.]/g, "");
+    var n = Math.round(parseFloat(raw) * 100) / 100;
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function currentUsd() {
+    var c = customUsd();
+    return c > 0 ? c : selected;
+  }
+
+  function usdText(v) {
+    return "$" + (Number.isInteger(v) ? String(v) : v.toFixed(2));
+  }
+
+  function paint() {
+    var usd = currentUsd();
+    usdLabel.textContent = usdText(usd);
+    krwLabel.textContent = "≈ " + won(krwFor(usd));
+    payBtn.textContent = "Support " + usdText(usd) + " by card";
+    Array.prototype.forEach.call(amountsBox.querySelectorAll(".amount"), function (b) {
+      var v = Number(b.getAttribute("data-usd"));
+      b.setAttribute("aria-pressed", String(!customUsd() && v === selected));
+    });
+  }
+
+  function say(text, kind) {
+    payMsg.textContent = text || "";
+    if (kind) payMsg.setAttribute("data-" + kind, "1");
+    else { payMsg.removeAttribute("data-bad"); payMsg.removeAttribute("data-good"); }
+  }
+
+  amountsBox.addEventListener("click", function (ev) {
+    var btn = ev.target.closest ? ev.target.closest(".amount") : null;
+    if (!btn) return;
+    selected = Number(btn.getAttribute("data-usd")) || 5;
+    customInput.value = "";
+    paint();
+    say("");
+  });
+
+  customInput.addEventListener("input", function () {
+    var d = String(customInput.value).replace(/[^0-9.]/g, "");
+    /* 소수점 하나만 남기고, 두 자리까지 */
+    var parts = d.split(".");
+    d = parts.shift() + (parts.length ? "." + parts.join("").slice(0, 2) : "");
+    customInput.value = d;
+    paint();
+    say("");
+  });
+
+  paint();
+
+  /* ---------- card checkout (PayApp, billed in won) ---------- */
+  function payError(out) {
+    var code = (out && out.code) || "";
+    if (code === "PAYAPP_UNREACHABLE") return "The payment server could not be reached. Please try once more in a moment.";
+    if (code === "PRICE_INVALID") return "That amount is outside what the payment page can take.";
+    if (code === "NETWORK") return "No connection to the payment server. Check your network and try again.";
+    return "The card window did not open. Please try again in a moment — or write to ilgoom0228@gmail.com.";
+  }
+
+  payBtn.addEventListener("click", function () {
+    var usd = currentUsd();
+    if (!usd || usd < 1 || usd > MAX_USD) {
+      say("Choose an amount between $1 and $" + MAX_USD + ".", "bad");
+      return;
+    }
+    var krw = krwFor(usd);
+    say("Opening the card window…");
+
+    try {
+      sessionStorage.setItem(pendingKey, JSON.stringify({ usd: usd, krw: krw, at: Date.now() }));
+      var nm = document.getElementById("cheer-name");
+      if (nm && nm.value.trim()) localStorage.setItem(nameKey, nm.value.trim().slice(0, 20));
+    } catch (e) {}
+
+    payBtn.setAttribute("aria-busy", "true");
+    payBtn.textContent = "Opening the card window…";
+
+    fetch(API_BASE + "/api/payapp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        goodname: "Healu Sleep support ($" + usd + ")",
+        price: krw,
+        method: "card",
+        source: "healu",
+        ret: "https://zlbu.github.io/healu-sleep/support.html?paid=1"
+      })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, data: j || {} }; });
+    }).then(function (out) {
+      if (out.data && out.data.ok && out.data.payurl) {
+        window.location.href = out.data.payurl;
+        return;
+      }
+      throw { code: (out.data && out.data.code) || ("HTTP_" + out.status), data: out.data };
+    }).catch(function (err) {
+      payBtn.removeAttribute("aria-busy");
+      paint();
+      say(payError(err && err.code ? err : { code: "NETWORK" }), "bad");
+    });
+  });
+
+  /* ---------- coming back from the payment page ---------- */
+  var paid = /[?&]paid=1(?:&|$)/.test(location.search);
+  var pending = null;
+  try { pending = JSON.parse(sessionStorage.getItem(pendingKey) || "null"); } catch (e) {}
+  var badgeBox = document.getElementById("cheer-badge");
+  var badgeAmount = document.getElementById("cheer-badge-amount");
+
+  if (paid && pending && pending.usd) {
+    thanks.hidden = false;
+    badgeBox.hidden = false;
+    badgeAmount.textContent = usdText(pending.usd);
+    var chMsg = document.getElementById("cheer-message");
+    if (chMsg) chMsg.focus({ preventScroll: true });
+  }
+
+  try {
+    var savedName = localStorage.getItem(nameKey);
+    if (savedName) document.getElementById("cheer-name").value = savedName;
+  } catch (e) {}
+
+  /* ---------- words of support (Healu Sleep namespace on the shared comment API) ---------- */
+  var SITE = "healu";
+  var PAGE_LIMIT = 30;
+  var form = document.getElementById("cheer-form");
+  var nameEl = document.getElementById("cheer-name");
+  var msgEl = document.getElementById("cheer-message");
+  var hpEl = document.getElementById("cheer-hp");
+  var submitBtn = document.getElementById("cheer-submit");
+  var statusEl = document.getElementById("cheer-status");
+  var listEl = document.getElementById("cheer-list");
+  var emptyEl = document.getElementById("cheer-empty");
+  var moreBtn = document.getElementById("cheer-more");
+
+  var items = [];
+  var total = 0;
+  var shown = PAGE_LIMIT;
+  var busy = false;
+
+  function monthName(m) {
+    return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m];
+  }
+
+  function whenText(iso) {
+    var d = new Date(iso);
+    if (!d || isNaN(d.getTime())) return "";
+    return d.getDate() + " " + monthName(d.getMonth()) + " " + d.getFullYear();
+  }
+
+  function commentAmount(amount) {
+    var n = Number(amount) || 0;
+    if (n <= 0) return "";
+    /* 저장은 원화 기준 — 이 페이지에서는 달러로 보여 준다. */
+    var usd = n / RATE;
+    return "$" + (usd >= 10 ? Math.round(usd) : Math.round(usd * 10) / 10);
+  }
+
+  function render() {
+    listEl.textContent = "";
+    var slice = items.slice(0, shown);
+    slice.forEach(function (c) {
+      var li = document.createElement("li");
+      li.className = "cheer";
+
+      var head = document.createElement("div");
+      head.className = "cheer-head";
+
+      var nm = document.createElement("span");
+      nm.className = "cheer-name";
+      nm.textContent = c.name || "A quiet supporter";
+      head.appendChild(nm);
+
+      var amt = commentAmount(c.amount);
+      if (amt) {
+        var ab = document.createElement("span");
+        ab.className = "cheer-amt";
+        ab.textContent = amt;
+        head.appendChild(ab);
+      }
+
+      var at = document.createElement("span");
+      at.className = "cheer-at";
+      at.textContent = whenText(c.at);
+      head.appendChild(at);
+
+      var msg = document.createElement("p");
+      msg.className = "cheer-msg";
+      msg.textContent = c.message;
+
+      li.appendChild(head);
+      li.appendChild(msg);
+      listEl.appendChild(li);
+    });
+
+    emptyEl.hidden = !(items.length === 0);
+    moreBtn.hidden = items.length <= shown;
+  }
+
+  function setStatus(text, bad) {
+    statusEl.textContent = text || "";
+    if (bad) statusEl.setAttribute("data-bad", "1");
+    else statusEl.removeAttribute("data-bad");
+  }
+
+  function load() {
+    fetch(API_BASE + "/api/support-comments?site=" + SITE + "&limit=100")
+      .then(function (r) { return r.json(); })
+      .then(function (out) {
+        if (!out || !out.ok) throw new Error("load");
+        items = (out.comments || []).slice();
+        total = out.count || items.length;
+        render();
+      })
+      .catch(function () {
+        if (items.length === 0) {
+          emptyEl.hidden = false;
+          emptyEl.textContent = "The words could not be loaded just now. Refresh in a moment.";
+        }
+      });
+  }
+
+  load();
+
+  moreBtn.addEventListener("click", function () {
+    shown += PAGE_LIMIT;
+    render();
+  });
+
+  var MESSAGES = {
+    MESSAGE_REQUIRED: "Write a line first — even a few words.",
+    TOO_FAST: "That was quick. Wait 15 seconds and leave it again.",
+    AMOUNT_TOO_LARGE: "The amount attached to a word is too large.",
+    STORE_UNAVAILABLE: "The words could not be saved just now. Try again in a moment.",
+    SAVE_FAILED: "The words could not be saved just now. Try again in a moment.",
+    ORIGIN_NOT_ALLOWED: "This page is not allowed to post from here.",
+    SITE_INVALID: "Something went wrong on our side (site). Try again in a moment."
+  };
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (busy) return;
+    var message = msgEl.value.trim();
+    if (!message) {
+      setStatus(MESSAGES.MESSAGE_REQUIRED, true);
+      msgEl.focus();
+      return;
+    }
+    if (hpEl.value.trim()) { setStatus("Thanks."); form.reset(); return; }
+
+    var payload = {
+      site: SITE,
+      name: nameEl.value.trim().slice(0, 20),
+      message: message.slice(0, 300),
+      amount: paid && pending && pending.krw ? pending.krw : 0,
+      hp: ""
+    };
+
+    busy = true;
+    submitBtn.setAttribute("aria-busy", "true");
+    submitBtn.textContent = "Saving…";
+    setStatus("");
+
+    fetch(API_BASE + "/api/support-comments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, data: j || {} }; });
+    }).then(function (out) {
+      if (!out.data || !out.data.ok) {
+        var code = (out.data && out.data.code) || "";
+        throw { code: code };
+      }
+      items = [out.data.comment].concat(items);
+      total = out.data.count || items.length;
+      shown = Math.max(shown, PAGE_LIMIT);
+      render();
+      form.reset();
+      if (nameEl.value) localStorage.setItem(nameKey, nameEl.value.trim().slice(0, 20));
+      setStatus("Left for the next restless night. Thank you.");
+      /* 결제 뒤 붙인 금액 배지는 한 번만 — 남기고 나면 같은 금액이 두 번 붙지 않게 지운다. */
+      if (paid && pending) {
+        try { sessionStorage.removeItem(pendingKey); } catch (e) {}
+        pending = null;
+        badgeBox.hidden = true;
+      }
+    }).catch(function (err) {
+      setStatus(MESSAGES[(err && err.code) || ""] || "The words could not be saved just now. Try again in a moment.", true);
+    }).then(function () {
+      busy = false;
+      submitBtn.removeAttribute("aria-busy");
+      submitBtn.textContent = "Leave a word";
+    });
+  });
+
+  if (paid) {
+    try {
+      if (window.history && window.history.replaceState) {
+        var clean = location.pathname + (pending ? "?paid=1" : "");
+        window.history.replaceState(null, "", clean);
+      }
+    } catch (e) {}
+  }
+})();
+</script>
+</body>
+</html>

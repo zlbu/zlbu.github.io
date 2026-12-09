@@ -6,7 +6,7 @@
    fix deployed that afternoon never reached them. The shell is network-first now
    (with the cache as the offline fallback), so the next open after a release runs
    the new code. Audio stays cache-first so loops are instant and work offline. */
-const VERSION = "healu-v16";
+const VERSION = "healu-v17";
 const SHELL = [
   "./",
   "index.html",
@@ -28,6 +28,7 @@ const SHELL = [
   "vendor/three.module.min.js",
   "manifest.webmanifest",
   "privacy.html",
+  "support.html",
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/maskable-512.png",

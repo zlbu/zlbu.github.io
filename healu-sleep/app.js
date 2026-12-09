@@ -810,9 +810,53 @@ function openPlayInfo(item) {
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
 }
 
+/* ------------------------------------------------------------ support
+   One Support button, two shops behind it. In a browser (and a home-screen
+   PWA) it is a plain link to the 즐부 support page. Inside the Play app it must
+   stay inside Google Play billing, so the tap opens this sheet instead and the
+   amount buttons go through HealuBilling — no outside payment page is loaded
+   in the app. The support products are one-time items in Play Console. */
+const SUPPORT_SKUS = ["healu_support_1000", "healu_support_5000", "healu_support_10000"];
+
+function inPlayApp() {
+  return hasBillingBridge() || !!(window.HealuNative && window.HealuNative.postState);
+}
+
+function openSupportDialog() {
+  const dlg = $("#support-dialog");
+  const note = $("#support-note");
+  if (note) {
+    note.textContent = hasBillingBridge()
+      ? "Google Play shows the price and takes the payment. Nothing is charged until you confirm there."
+      : "Update the Healu Sleep app from Google Play to send support from inside it. Nothing is charged here.";
+  }
+  const amounts = $("#support-amounts");
+  if (amounts) amounts.hidden = !hasBillingBridge();
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+
+function closeSupportDialog() {
+  const dlg = $("#support-dialog");
+  if (!dlg) return;
+  if (typeof dlg.close === "function") dlg.close(); else dlg.removeAttribute("open");
+}
+
+function buySupport(sku) {
+  if (SUPPORT_SKUS.indexOf(sku) < 0) return;
+  const route = startPurchase(sku);
+  if (route === "native") { toast("Finishing your support with Google Play…"); return; }
+  if (route === "error") { toast("Google Play could not start the purchase."); return; }
+  toast("Support is bought inside the Healu Sleep app on Google Play.");
+}
+
 window.addEventListener("healu:purchase", (ev) => {
   const d = ev.detail || {};
   if (d.restore) { renderShop(); applyOutfit(); return; }
+  if (d.ok && d.sku && d.sku.indexOf("healu_support_") === 0) {
+    closeSupportDialog();
+    toast("Thank you — that keeps the twenty rooms open.");
+    return;
+  }
   if (d.ok && d.sku) {
     const item = ALL_ITEMS.find((i) => i.sku === d.sku);
     if (item) wear(item.id);
@@ -1522,6 +1566,26 @@ function bindUI() {
   });
   $("#about-close").addEventListener("click", () => $("#about-dialog").close());
 
+  /* Support: the Play app stays inside Google Play billing (see openSupportDialog);
+     every other surface follows the link to the 즐부 support page. */
+  const supportBtn = $("#top-support");
+  if (supportBtn) {
+    supportBtn.addEventListener("click", (e) => {
+      if (!inPlayApp()) return; // a browser: let the link open the web support page
+      e.preventDefault();
+      openSupportDialog();
+    });
+  }
+  const supportClose = $("#support-close");
+  if (supportClose) supportClose.addEventListener("click", closeSupportDialog);
+  const supportShop = $("#support-shop");
+  if (supportShop) supportShop.addEventListener("click", () => { closeSupportDialog(); openShop("shop"); });
+  $$("#support-amounts [data-support]").forEach((b) => {
+    b.addEventListener("click", () => buySupport(b.dataset.support));
+  });
+  const supportDlg = $("#support-dialog");
+  if (supportDlg) supportDlg.addEventListener("click", (e) => { if (e.target === supportDlg) closeSupportDialog(); });
+
   $("#profile-btn").addEventListener("click", () => openProfile(false));
   $("#profile-continue").addEventListener("click", () => {
     commitProfile();
@@ -1618,6 +1682,8 @@ function bindUI() {
   if (sharePill) sharePill.addEventListener("click", () => shareApp());
   $("#install-card").addEventListener("click", () => requestInstall());
   $("#share-card").addEventListener("click", () => shareApp());
+  const topShare = $("#top-share");
+  if (topShare) topShare.addEventListener("click", () => shareApp(topShare));
   $("#install-close").addEventListener("click", closeInstallHint);
   $("#install-copy").addEventListener("click", () => copyShareLink("Link copied — paste it into Safari's address bar."));
   const installDlg = $("#install-dialog");
@@ -1776,7 +1842,7 @@ function closeInstallHint() {
   if (typeof dlg.close === "function") dlg.close(); else dlg.removeAttribute("open");
 }
 
-async function shareApp() {
+async function shareApp(trigger) {
   const data = { title: APP_TITLE, text: APP_TEXT, url: APP_URL };
   if (navigator.share) {
     try {
@@ -1787,7 +1853,7 @@ async function shareApp() {
     }
   }
   const ok = await copyShareLink("Link copied — paste it anywhere you like.");
-  const card = $("#share-card");
+  const card = trigger || $("#share-card");
   if (ok && card) {
     card.classList.add("is-copied");
     setTimeout(() => card.classList.remove("is-copied"), 2600);

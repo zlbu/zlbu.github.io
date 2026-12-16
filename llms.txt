@@ -1,0 +1,10 @@
+# zlbu.github.io — 즐부가 운영하는 사이트
+
+> 즐부(즐기는 부자들, 주식회사 즐부)가 운영하는 GitHub Pages 도메인입니다. 아래 두 사이트가 있습니다.
+
+## 사이트
+- [즐부 허브](https://zlbu.github.io/zlbu/): 부동산 경매를 공부하고 실행하는 사람을 위한 무료 실전 도구함 — 추천경매, 타경번호·공매 물건분석(8개 항목), 낙찰가·매매차익 계산기, 등기부 위험신호 체크, 셀프등기 안내, 무료 강의, 책 PDF, 물건검색 챌린지. 자세한 안내는 [llms.txt](https://zlbu.github.io/zlbu/llms.txt).
+- [Healu Sleep](https://zlbu.github.io/healu-sleep/): 잠이 안 오는 밤을 위한 수면 주파수·음악과 작은 동물들이 함께 잠드는 3D 방, 화면을 꺼도 이어지는 사운드 앱.
+
+## 연락
+- 이메일: iuuime@naver.com

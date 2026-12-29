@@ -511,7 +511,7 @@ function paintSpace() {
   $("#space-line").textContent = space.line;
   $("#space-name-mini").textContent = space.name;
   $$(".space-btn").forEach((b) => b.setAttribute("aria-current", b.dataset.id === state.spaceId ? "true" : "false"));
-  document.title = `${space.name} · Healu Sleep`;
+  document.title = `${space.name} · Healu Sleep — 20 quiet 3D rooms`;
   document.body.dataset.space = state.spaceId;
   backdrop.setSpace(state.spaceId);
   updateMediaSession();

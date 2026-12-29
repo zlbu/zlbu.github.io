@@ -1,0 +1,43 @@
+# Healu Sleep — https://zlbu.github.io/healu-sleep/
+# Public sleep & relaxation web app. Search engines and AI crawlers are welcome.
+User-agent: *
+Allow: /
+
+# AI search & answer crawlers (explicitly allowed)
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: Yeti
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: cohere-ai
+Allow: /
+
+Sitemap: https://zlbu.github.io/healu-sleep/sitemap.xml

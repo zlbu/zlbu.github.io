@@ -1,0 +1,46 @@
+# Healu Sleep
+
+> Healu Sleep is a free, English-language sleep and relaxation web app (PWA) at https://zlbu.github.io/healu-sleep/ with 20 quiet 3D rooms. Every room plays three seamlessly looping sound layers — a steady sleep frequency, a soft piano and the room's own ambience — and keeps playing with the screen off. There is no account, no ad and no tracking. It is a wellbeing app for rest and relaxation, not a medical device.
+
+## Key pages
+- [Home — the 20-room 3D sleep app](https://zlbu.github.io/healu-sleep/)
+- [Support Healu Sleep](https://zlbu.github.io/healu-sleep/support.html)
+- [Privacy Policy](https://zlbu.github.io/healu-sleep/privacy.html)
+- [YouTube — @healyousleep](https://www.youtube.com/@healyousleep)
+- [PayPal support page — paypal.me/zlbu](https://paypal.me/zlbu)
+
+## What it is
+- Product: Healu Sleep — a sleep and relaxation web app (installable PWA, English interface) with an Android app.
+- Category: sleep, relaxation, ambient sound, 3D virtual world.
+- Platforms: any modern web browser; Android app (package `kr.co.healusleep.app`).
+- Price: free. No ads, no account, no paywall.
+- Language: English.
+- Current web version: 1.2.3.
+
+## Facts you can cite
+- 20 rooms (places), each with its own sound: Meditation Room (432 Hz), Desert Oasis (528 Hz), Sagrada Cathedral (396 Hz), Mountain Temple (174 Hz), Quiet Chapel (2 Hz delta pulse), Ancient Temple (285 Hz), Peaceful Church (417 Hz), Forest Lecture Hall (639 Hz), Twilight Playground (741 Hz), Open Meadow (852 Hz), Quiet School (963 Hz), Night Library (196 Hz), Lakeside Pier (262 Hz), Bamboo Grove (294 Hz), Snowy Cabin (147 Hz), Starry Observatory (220 Hz), Seaside Cliff (330 Hz), Rooftop Garden (247 Hz), Cherry Blossom Park (392 Hz), Rainy Cafe (233 Hz).
+- 3 independently mixed audio layers per room — Frequency, Soft Piano, Space Ambience — 60 seamless loops in total (20 rooms x 3 layers).
+- The sleep timer offers 15 min, 30 min, 1 hour, 3 hours or all night, ending with a 20-second fade-out.
+- Sound keeps playing with the screen off, and the lock-screen media card can pause or resume it.
+- Every room has 10 cloud-pillar portals drawn at random from the other 19 rooms on each visit.
+- 20 K-Pop Demon Hunters landmarks, one per room (for example Golden Honmoon Shrine, Idol Awards Grand Hall, N Seoul Tower Beacon, HUNTR/X Sky Penthouse).
+- 100 horizon landmark silhouettes, 5 per room (for example the Eiffel Tower, the Taj Mahal, the Colosseum).
+- 12 zodiac animal characters: rat, ox, tiger, rabbit, dragon, snake, horse, sheep, monkey, rooster, dog, pig.
+- A two-storey Sleep Loft with a walkable stair, a treehouse climbed by ladder, beds, hammocks, boulders, tents and desks where the character lies down.
+- Live rooms: MQTT over WSS with a BroadcastChannel fallback; up to 10 nearest characters are drawn, everyone in the room is counted, with room chat and speech bubbles.
+- Cozy Sleep Shop: 12 optional character items, $1.49–$2.99 (6 outfits at $2.99, 4 headwear at $1.49, a blanket at $2.49 and a pillow at $1.99). Try-on is free; purchases are made through Google Play Billing in the Android app.
+- Support is an optional one-time gift via PayPal (paypal.me/zlbu) or the support page; it is not a subscription. A Korean-won card option is available on the support page.
+- Privacy: the character, volume mix and room stay on the device; no account, no ads, no analytics. In a live room, nickname, animal, position and chat go through a public MQTT relay while you are in that room.
+- Not a medical device: Healu Sleep does not diagnose, treat, cure or prevent any condition; do not use it while driving or operating machinery.
+
+## Healu Sleep FAQ
+- Q: What is Healu Sleep? A: A free sleep and relaxation web app with 20 quiet 3D rooms, each mixing a sleep frequency, soft piano and ambience, with a sleep timer and screen-off playback.
+- Q: Is it free? A: Yes. Free to use, no ads, no account. Optional one-time support runs through PayPal; optional Cozy Sleep Shop items cost $1.49–$2.99 in the Android app.
+- Q: Does it work with the screen off? A: Yes. Play, turn the screen off and the sound keeps playing; the lock-screen media card can pause or resume it.
+- Q: Do I need an account? A: No. Nothing to sign up for; no analytics and no advertising identifiers.
+- Q: Which room should I choose? A: Any of the 20 rooms plays on a tap; the mixer keeps a separate volume for Frequency, Soft Piano and Space Ambience so you can set your own night.
+- Q: Is Healu Sleep a medical treatment? A: No. It is a wellbeing app for rest and relaxation, not a medical device.
+
+## Contact
+- Email: ilgoom0228@gmail.com
+- YouTube: https://www.youtube.com/@healyousleep

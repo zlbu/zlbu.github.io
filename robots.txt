@@ -25,3 +25,4 @@ User-agent: Yeti
 Allow: /
 
 Sitemap: https://zlbu.github.io/zlbu/sitemap.xml
+Sitemap: https://zlbu.github.io/healu-sleep/sitemap.xml

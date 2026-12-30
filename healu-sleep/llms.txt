@@ -1,11 +1,11 @@
 # Healu Sleep
 
-> Healu Sleep is a free, English-language sleep and relaxation web app (PWA) at https://zlbu.github.io/healu-sleep/ with 20 quiet 3D rooms. Every room plays three seamlessly looping sound layers — a steady sleep frequency, a soft piano and the room's own ambience — and keeps playing with the screen off. There is no account, no ad and no tracking. It is a wellbeing app for rest and relaxation, not a medical device.
+> Healu Sleep is a free, English-language sleep and relaxation web app (PWA) at https://sleep.zlbu.kr/ with 20 quiet 3D rooms. Every room plays three seamlessly looping sound layers — a steady sleep frequency, a soft piano and the room's own ambience — and keeps playing with the screen off. There is no account, no ad and no tracking. It is a wellbeing app for rest and relaxation, not a medical device.
 
 ## Key pages
-- [Home — the 20-room 3D sleep app](https://zlbu.github.io/healu-sleep/)
-- [Support Healu Sleep](https://zlbu.github.io/healu-sleep/support.html)
-- [Privacy Policy](https://zlbu.github.io/healu-sleep/privacy.html)
+- [Home — the 20-room 3D sleep app](https://sleep.zlbu.kr/)
+- [Support Healu Sleep](https://sleep.zlbu.kr/support.html)
+- [Privacy Policy](https://sleep.zlbu.kr/privacy.html)
 - [YouTube — @healyousleep](https://www.youtube.com/@healyousleep)
 - [PayPal support page — paypal.me/zlbu](https://paypal.me/zlbu)
 

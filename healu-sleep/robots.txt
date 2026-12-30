@@ -1,4 +1,4 @@
-# Healu Sleep — https://zlbu.github.io/healu-sleep/
+# Healu Sleep — https://sleep.zlbu.kr/
 # Public sleep & relaxation web app. Search engines and AI crawlers are welcome.
 User-agent: *
 Allow: /
@@ -40,4 +40,4 @@ Allow: /
 User-agent: cohere-ai
 Allow: /
 
-Sitemap: https://zlbu.github.io/healu-sleep/sitemap.xml
+Sitemap: https://sleep.zlbu.kr/sitemap.xml

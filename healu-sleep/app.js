@@ -1715,7 +1715,7 @@ window.addEventListener("appinstalled", () => {
 /* ------------------------------------------------------------ install & share
    Chrome hands over a prompt; iPhone Safari and every in-app browser never will,
    so there the Install button teaches the two taps that do exist. */
-const APP_URL = "https://zlbu.github.io/healu-sleep/";
+const APP_URL = "https://sleep.zlbu.kr/";
 const APP_TITLE = "Healu Sleep";
 const APP_TEXT = "Turn it on and fall asleep — sleep frequencies for a restless night, a 3D room of quiet places, and sound that keeps playing with the screen off.";
 const GLYPH_SHARE = '<span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 14.5V4.2m0 0 3.2 3.2M12 4.2 8.8 7.4M6.4 11.2v7.1c0 .9.7 1.6 1.6 1.6h8c.9 0 1.6-.7 1.6-1.6v-7.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';

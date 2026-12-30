@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://zlbu.github.io/healu-sleep/</loc>
+    <loc>https://sleep.zlbu.kr/</loc>
     <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://zlbu.github.io/healu-sleep/support.html</loc>
+    <loc>https://sleep.zlbu.kr/support.html</loc>
     <lastmod>2026-12-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://zlbu.github.io/healu-sleep/privacy.html</loc>
+    <loc>https://sleep.zlbu.kr/privacy.html</loc>
     <lastmod>2026-12-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
